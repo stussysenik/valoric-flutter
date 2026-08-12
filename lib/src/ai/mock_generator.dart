@@ -37,6 +37,9 @@ class MockGenerator implements Generator {
     if (text.contains('kanban') || text.contains('board') || text.contains('project')) {
       return _kanban;
     }
+    if (text.contains('ranked') || text.contains('reorder') || text.contains('priority')) {
+      return _reorderList;
+    }
     if (text.contains('reading') || text.contains('book') || text.contains('library')) {
       return _readingList;
     }
@@ -423,6 +426,115 @@ class MockGenerator implements Generator {
                 // d1 starts in doing, so this is a no-op until d1 reaches done —
                 // proving move is a safe no-op when key isn't in `from`.
                 'act': {'a': 'move', 'from': 'done', 'to': 'doing', 'key': 'd1'},
+                'style': {'border': {'w': 'hair'}, 'pad': 'comfy', 'radius': 'full'},
+              }),
+            ]),
+          }),
+        ]),
+      }),
+    );
+  }
+
+  // --- A reorderable ranked list: one closed list of items, with "move before a
+  // sibling" buttons OUTSIDE the each. The first document that uses the `before`
+  // parameter for single-list reorder.
+  //
+  // `before` re-inserts the moved item before a named anchor in the destination
+  // list. It carries a vanish hazard: if the anchor isn't in the destination, the
+  // item is removed from `from` and never re-added. Here every move uses
+  // from == to == `ranked` and every anchor is a sibling guaranteed present, so the
+  // hazard can't trigger — this single-closed-list shape is the only safe home for
+  // `before`. ---
+  Map<String, dynamic> get _reorderList {
+    const items = [
+      {'key': 'a', 'title': 'Write specs'},
+      {'key': 'b', 'title': 'Prototype'},
+      {'key': 'c', 'title': 'Review design'},
+      {'key': 'd', 'title': 'Ship it'},
+    ];
+    const recFields = [
+      {'name': 'key', 'ty': 'str'},
+      {'name': 'title', 'ty': 'str'},
+    ];
+    Map<String, dynamic> mkItem(String key, String title) => {
+          't': 'rec',
+          'fields': [
+            {'k': 'key', 'v': key},
+            {'k': 'title', 'v': title},
+          ],
+        };
+    final recTy = {'t': 'rec', 'fields': recFields};
+    return _doc(
+      [
+        {
+          'id': 'ranked',
+          'ty': {'t': 'list', 'of': recTy},
+          'init': {
+            't': 'list',
+            'of': recTy,
+            'items': [for (final it in items) mkItem(it['key']!, it['title']!)],
+          },
+        },
+      ],
+      [
+        {'src': '.title', 'dst': 'r-title', 'fn': 'id-str', 'slot': 'text'},
+      ],
+      _n('app', 'stack', {
+        'dir': 'v',
+        'gap': 'between-groups',
+        'kids': _pos([
+          _n('head', 'stack', {
+            'dir': 'v',
+            'gap': 'micro',
+            'kids': _pos([
+              _n('heading', 'text', {
+                'content': 'Ranked',
+                'style': {'step': '5', 'weight': 'bold', 'track': 'snug'},
+              }),
+              _n('sub', 'text', {
+                'content': 'Reorder by moving before a sibling.',
+                'style': {'fg': 'ink-soft', 'step': '0'},
+              }),
+            ]),
+          }),
+          _n('ranked-list', 'each', {
+            'src': 'ranked',
+            'kids': _pos([_n('r-row', 'stack', {
+              'dir': 'h',
+              'gap': 'between-groups',
+              'style': {
+                'bg': 'paper-mid',
+                'pad': 'comfy',
+                'radius': 'l',
+                'border': {'w': 'hair'},
+                'shadow': 'soft',
+              },
+              'kids': _pos([
+                _n('r-title', 'text', {'content': '', 'style': {'weight': 'medium'}}),
+              ]),
+            })]),
+          }),
+          // --- Reorder controls (OUTSIDE each: move's key + before are literals). ---
+          // Every move targets from==to==ranked; every anchor is a guaranteed
+          // sibling, so `before` is safe here.
+          _n('moves', 'stack', {
+            'dir': 'v',
+            'gap': 'within-group',
+            'kids': _pos([
+              _n('moves-h', 'text', {'content': 'Reorder', 'style': {'weight': 'medium'}}),
+              _n('up-b', 'button', {
+                'label': 'Move Prototype up',
+                'act': {'a': 'move', 'from': 'ranked', 'to': 'ranked', 'key': 'b', 'before': 'a'},
+                'style': {'border': {'w': 'hair'}, 'pad': 'comfy', 'radius': 'full'},
+              }),
+              _n('top-c', 'button', {
+                'label': 'Move Review design to top',
+                'act': {'a': 'move', 'from': 'ranked', 'to': 'ranked', 'key': 'c', 'before': 'a'},
+                'style': {'border': {'w': 'hair'}, 'pad': 'comfy', 'radius': 'full'},
+              }),
+              _n('down-c', 'button', {
+                'label': 'Move Review design down',
+                'act': {'a': 'move', 'from': 'ranked', 'to': 'ranked', 'key': 'c', 'before': 'd'},
                 'style': {'border': {'w': 'hair'}, 'pad': 'comfy', 'radius': 'full'},
               }),
             ]),

@@ -234,4 +234,63 @@ void main() {
     expect(find.text('true'), findsOneWidget);
     expect(find.text('false'), findsNWidgets(2));
   });
+
+  // --- Reorder list: the first document using `before` for single-list reorder.
+  // Order is asserted vertically — a title lower on screen (larger dy) ranks
+  // below the ones above it, so the dy sequence reads the current order. ---
+
+  testWidgets('the ranked list seeds in order a,b,c,d', (tester) async {
+    await tester.pumpWidget(
+        MaterialApp(home: ValoricApp(app: await _appFrom('a ranked list'))));
+    await tester.pumpAndSettle();
+
+    // Seeded order: Write specs, Prototype, Review design, Ship it.
+    final a = tester.getTopLeft(find.text('Write specs')).dy;
+    final b = tester.getTopLeft(find.text('Prototype')).dy;
+    final c = tester.getTopLeft(find.text('Review design')).dy;
+    final d = tester.getTopLeft(find.text('Ship it')).dy;
+
+    expect(a, lessThan(b));
+    expect(b, lessThan(c));
+    expect(c, lessThan(d));
+  });
+
+  testWidgets('moving b before a reorders to b,a,c,d', (tester) async {
+    await tester.pumpWidget(
+        MaterialApp(home: ValoricApp(app: await _appFrom('a ranked list'))));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(InkWell, 'Move Prototype up'));
+    await tester.pumpAndSettle();
+
+    // Prototype now leads, ahead of Write specs; the tail is unchanged.
+    final b = tester.getTopLeft(find.text('Prototype')).dy;
+    final a = tester.getTopLeft(find.text('Write specs')).dy;
+    final c = tester.getTopLeft(find.text('Review design')).dy;
+    final d = tester.getTopLeft(find.text('Ship it')).dy;
+
+    expect(b, lessThan(a));
+    expect(a, lessThan(c));
+    expect(c, lessThan(d));
+  });
+
+  testWidgets('moving c before a brings c to the front', (tester) async {
+    await tester.pumpWidget(
+        MaterialApp(home: ValoricApp(app: await _appFrom('a ranked list'))));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(InkWell, 'Move Review design to top'));
+    await tester.pumpAndSettle();
+
+    // Review design now leads; Write specs and Prototype keep their relative
+    // order behind it, Ship it stays last.
+    final c = tester.getTopLeft(find.text('Review design')).dy;
+    final a = tester.getTopLeft(find.text('Write specs')).dy;
+    final b = tester.getTopLeft(find.text('Prototype')).dy;
+    final d = tester.getTopLeft(find.text('Ship it')).dy;
+
+    expect(c, lessThan(a));
+    expect(a, lessThan(b));
+    expect(b, lessThan(d));
+  });
 }

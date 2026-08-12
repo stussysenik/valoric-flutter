@@ -328,7 +328,7 @@ ActionData _act(JsonValue? v, String path) {
       _keys(o, path, ['a', 'path', 'to']);
       return APatch(_readPath(o['path'], '\$path.path'), _val(o['to'], '\$path.to'));
     case 'move':
-      _keys(o, path, ['a', 'from', 'key', 'to']);
+      _keys(o, path, ['a', 'from', 'key', 'to'], ['before']);
       final before = o['before'] != null ? _str(o['before'], '\$path.before') : null;
       return AMove(
           _id(_str(o['from'], '\$path.from'), '\$path.from'),
