@@ -31,12 +31,11 @@ void main() {
     // Scaffold yields the seeded light scheme — not the MaterialApp's default.
     final ctx = tester.element(find.byType(Scaffold).first);
     final scheme = Theme.of(ctx).colorScheme;
-    final expected = ColorScheme.fromSeed(
-        seedColor: const Color(0xFF2563EB), brightness: Brightness.light);
+    final expected = const GeneratedAppTheme().light.colorScheme;
 
     expect(scheme.primary, expected.primary);
     expect(scheme.brightness, Brightness.light);
-    expect(Theme.of(ctx).scaffoldBackgroundColor, const Color(0xFFF9FAFB));
+    expect(Theme.of(ctx).scaffoldBackgroundColor, const Color(0xFFFFFFFF));
   });
 
   testWidgets('a filled CTA button renders with its label', (tester) async {
@@ -155,6 +154,80 @@ void main() {
     // The ♥ favorite button is row-scoped via toggle on a path. There's one
     // per row; tap the first.
     await tester.tap(find.widgetWithText(InkWell, '♥').first);
+    await tester.pumpAndSettle();
+
+    // Exactly one row flipped true; the other two stay false.
+    expect(find.text('true'), findsOneWidget);
+    expect(find.text('false'), findsNWidgets(2));
+  });
+
+  testWidgets('the kanban board seeds three live column counts', (tester) async {
+    await tester
+        .pumpWidget(MaterialApp(home: ValoricApp(app: await _appFrom('a kanban board'))));
+    await tester.pumpAndSettle();
+
+    // Seeded: two cards in To Do, one in In Progress, none in Done. The three
+    // count() derived cells feed the column badges via show-int.
+    expect(find.text('2'), findsOneWidget); // To Do badge
+    expect(find.text('1'), findsOneWidget); // In Progress badge
+    expect(find.text('0'), findsOneWidget); // Done badge
+  });
+
+  testWidgets('moving a card todo -> doing updates both column counts',
+      (tester) async {
+    await tester
+        .pumpWidget(MaterialApp(home: ValoricApp(app: await _appFrom('a kanban board'))));
+    await tester.pumpAndSettle();
+
+    expect(find.text('2'), findsOneWidget); // To Do
+    expect(find.text('1'), findsOneWidget); // In Progress
+    expect(find.text('0'), findsOneWidget); // Done
+
+    // The move button lives OUTSIDE each (move's key is a literal string), so
+    // it's the only InkWell carrying its label — card titles are plain Text.
+    await tester.tap(find.widgetWithText(InkWell, 'Start Write specs'));
+    await tester.pumpAndSettle();
+
+    // One card left To Do (2 -> 1), one arrived In Progress (1 -> 2). The
+    // counts are the unambiguous signal: move buttons always carry every card
+    // title, so title text alone can't distinguish columns.
+    expect(find.text('1'), findsOneWidget); // To Do
+    expect(find.text('2'), findsOneWidget); // In Progress
+    expect(find.text('0'), findsOneWidget); // Done, unchanged
+  });
+
+  testWidgets('a move button is a no-op when its card is not in `from`',
+      (tester) async {
+    await tester
+        .pumpWidget(MaterialApp(home: ValoricApp(app: await _appFrom('a kanban board'))));
+    await tester.pumpAndSettle();
+
+    // d1 ("Review design") starts in In Progress, NOT Done. The "Revert" button
+    // declares from:done — so its key isn't in `from` and move is a safe no-op.
+    await tester.tap(find.widgetWithText(InkWell, 'Revert Review design'));
+    await tester.pumpAndSettle();
+
+    // All three counts unchanged.
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('0'), findsOneWidget);
+  });
+
+  testWidgets('tapping a star flips only that row', (tester) async {
+    await tester
+        .pumpWidget(MaterialApp(home: ValoricApp(app: await _appFrom('a kanban board'))));
+    await tester.pumpAndSettle();
+
+    // Three cards (two To Do + one In Progress), all star=false -> three
+    // "false" indicators, no "true" yet.
+    expect(find.text('true'), findsNothing);
+    expect(find.text('false'), findsNWidgets(3));
+
+    // The ★ star button is row-scoped via toggle on a path. One per row; tap
+    // the first.
+    final starFinder = find.widgetWithText(InkWell, '★').first;
+    await tester.ensureVisible(starFinder);
+    await tester.tap(starFinder);
     await tester.pumpAndSettle();
 
     // Exactly one row flipped true; the other two stay false.

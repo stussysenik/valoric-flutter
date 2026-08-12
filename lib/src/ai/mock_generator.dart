@@ -34,6 +34,9 @@ class MockGenerator implements Generator {
     if (text.contains('tabs') || text.contains('router')) {
       return _tabbedApp;
     }
+    if (text.contains('kanban') || text.contains('board') || text.contains('project')) {
+      return _kanban;
+    }
     if (text.contains('reading') || text.contains('book') || text.contains('library')) {
       return _readingList;
     }
@@ -232,6 +235,196 @@ class MockGenerator implements Generator {
                   'act': {'a': 'move', 'from': 'unread', 'to': 'read', 'key': b['key']},
                   'style': {'border': {'w': 'hair'}, 'pad': 'comfy', 'radius': 'full'},
                 }),
+            ]),
+          }),
+        ]),
+      }),
+    );
+  }
+
+  // --- A kanban board: three columns (todo/doing/done) with a live count() per
+  // column, per-row star toggles, and literal-key move buttons. Extends the
+  // reading-list move pattern to three coordinated lists — the first document
+  // that moves cards across more than two lists at once.
+  //
+  // move's key is a literal string, so the move buttons live OUTSIDE each (one
+  // per fixed-key card, each shuttling a specific card between two columns).
+  // move is a safe no-op when the key isn't in `from`, so a "revert" button is a
+  // harmless no-op until its card actually reaches the target column. ---
+  Map<String, dynamic> get _kanban {
+    const cols = ['todo', 'doing', 'done'];
+    const cards = [
+      {'key': 't1', 'title': 'Write specs', 'col': 'todo'},
+      {'key': 't2', 'title': 'Prototype', 'col': 'todo'},
+      {'key': 'd1', 'title': 'Review design', 'col': 'doing'},
+    ];
+    const recFields = [
+      {'name': 'key', 'ty': 'str'},
+      {'name': 'title', 'ty': 'str'},
+      {'name': 'star', 'ty': 'bool'},
+    ];
+    Map<String, dynamic> mkCard(String key, String title) => {
+          't': 'rec',
+          'fields': [
+            {'k': 'key', 'v': key},
+            {'k': 'title', 'v': title},
+            {'k': 'star', 'v': false},
+          ],
+        };
+    final recTy = {'t': 'rec', 'fields': recFields};
+    // Per-column each prefixes its internal ids; each column carries its own
+    // field edges (Gate 2 requires ALL authored node ids globally unique).
+    const prefix = {'todo': 'td', 'doing': 'dg', 'done': 'dn'};
+    return _doc(
+      [
+        for (final c in cols)
+          {
+            'id': c,
+            'ty': {'t': 'list', 'of': recTy},
+            'init': {
+              't': 'list',
+              'of': recTy,
+              'items': [
+                for (final card in cards)
+                  if (card['col'] == c) mkCard(card['key']!, card['title']!),
+              ],
+            },
+          },
+        // Live counters: a count() derived cell per column.
+        {'id': 'todo-n', 'ty': 'int', 'from': {'fn': 'count', 'of': {'cell': 'todo'}}},
+        {'id': 'doing-n', 'ty': 'int', 'from': {'fn': 'count', 'of': {'cell': 'doing'}}},
+        {'id': 'done-n', 'ty': 'int', 'from': {'fn': 'count', 'of': {'cell': 'done'}}},
+      ],
+      [
+        {'src': 'todo-n', 'dst': 'todo-count', 'fn': 'show-int', 'slot': 'text'},
+        {'src': 'doing-n', 'dst': 'doing-count', 'fn': 'show-int', 'slot': 'text'},
+        {'src': 'done-n', 'dst': 'done-count', 'fn': 'show-int', 'slot': 'text'},
+        // Per-column field edges target that column's prefixed authored ids.
+        {'src': '.title', 'dst': 'td-title', 'fn': 'id-str', 'slot': 'text'},
+        {'src': '.star', 'dst': 'td-star-mark', 'fn': 'show-bool', 'slot': 'text'},
+        {'src': '.title', 'dst': 'dg-title', 'fn': 'id-str', 'slot': 'text'},
+        {'src': '.star', 'dst': 'dg-star-mark', 'fn': 'show-bool', 'slot': 'text'},
+        {'src': '.title', 'dst': 'dn-title', 'fn': 'id-str', 'slot': 'text'},
+        {'src': '.star', 'dst': 'dn-star-mark', 'fn': 'show-bool', 'slot': 'text'},
+      ],
+      _n('app', 'stack', {
+        'dir': 'v',
+        'gap': 'between-groups',
+        'kids': _pos([
+          _n('head', 'stack', {
+            'dir': 'v',
+            'gap': 'micro',
+            'kids': _pos([
+              _n('heading', 'text', {
+                'content': 'Kanban',
+                'style': {'step': '5', 'weight': 'bold', 'track': 'snug'},
+              }),
+              _n('sub', 'text', {
+                'content': 'Three columns, live counts.',
+                'style': {'fg': 'ink-soft', 'step': '0'},
+              }),
+            ]),
+          }),
+          _n('columns', 'grid', {
+            'cols': '3',
+            'gap': 'between-groups',
+            'kids': _pos([
+              for (final c in cols)
+                _n('$c-col', 'stack', {
+                  'dir': 'v',
+                  'gap': 'within-group',
+                  'kids': _pos([
+                    _n('$c-head', 'stack', {
+                      'dir': 'h',
+                      'gap': 'between-groups',
+                      'kids': _pos([
+                        _n('$c-label', 'text', {
+                          'content': switch (c) {
+                            'todo' => 'To Do',
+                            'doing' => 'In Progress',
+                            _ => 'Done',
+                          },
+                          'style': {'weight': 'medium'},
+                        }),
+                        _n('$c-count', 'text', {
+                          'content': '',
+                          'style': {'fg': 'ink-soft', 'step': '0'},
+                        }),
+                      ]),
+                    }),
+                    _n('$c-list', 'each', {
+                      'src': c,
+                      'kids': _pos([_n('${prefix[c]}-row', 'stack', {
+                        'dir': 'h',
+                        'gap': 'micro',
+                        'style': {
+                          'bg': 'paper-mid',
+                          'pad': 'comfy',
+                          'radius': 'l',
+                          'border': {'w': 'hair'},
+                          'shadow': 'soft',
+                        },
+                        'kids': _pos([
+                          _n('${prefix[c]}-title', 'text', {
+                            'content': '',
+                            'style': {'weight': 'medium'},
+                          }),
+                          _n('${prefix[c]}-star-mark', 'text', {
+                            'content': '',
+                            'style': {'fg': 'ink-soft', 'step': '0'},
+                          }),
+                          _n('${prefix[c]}-star', 'button', {
+                            'label': '★',
+                            'act': {
+                              'a': 'toggle',
+                              'path': {
+                                'root': c,
+                                'steps': [
+                                  {'k': 'row', 'v': ''},
+                                  {'k': 'field', 'v': 'star'},
+                                ],
+                              },
+                            },
+                            'style': {'radius': 's', 'border': {'w': 'hair'}},
+                          }),
+                        ]),
+                      })]),
+                    }),
+                  ]),
+                }),
+            ]),
+          }),
+          // --- Move controls (OUTSIDE each: move's key is a literal string). ---
+          _n('moves', 'stack', {
+            'dir': 'v',
+            'gap': 'within-group',
+            'kids': _pos([
+              _n('moves-h', 'text', {
+                'content': 'Move cards',
+                'style': {'weight': 'medium'},
+              }),
+              _n('move-t1-doing', 'button', {
+                'label': 'Start Write specs',
+                'act': {'a': 'move', 'from': 'todo', 'to': 'doing', 'key': 't1'},
+                'style': {'border': {'w': 'hair'}, 'pad': 'comfy', 'radius': 'full'},
+              }),
+              _n('move-t2-doing', 'button', {
+                'label': 'Start Prototype',
+                'act': {'a': 'move', 'from': 'todo', 'to': 'doing', 'key': 't2'},
+                'style': {'border': {'w': 'hair'}, 'pad': 'comfy', 'radius': 'full'},
+              }),
+              _n('move-d1-done', 'button', {
+                'label': 'Finish Review design',
+                'act': {'a': 'move', 'from': 'doing', 'to': 'done', 'key': 'd1'},
+                'style': {'border': {'w': 'hair'}, 'pad': 'comfy', 'radius': 'full'},
+              }),
+              _n('move-d1-back', 'button', {
+                'label': 'Revert Review design',
+                // d1 starts in doing, so this is a no-op until d1 reaches done —
+                // proving move is a safe no-op when key isn't in `from`.
+                'act': {'a': 'move', 'from': 'done', 'to': 'doing', 'key': 'd1'},
+                'style': {'border': {'w': 'hair'}, 'pad': 'comfy', 'radius': 'full'},
+              }),
             ]),
           }),
         ]),
