@@ -96,6 +96,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
         body: Column(
           children: [
             _TopBar(
+              status: _status,
               onCopyJson: _rawJson == null
                   ? null
                   : () => Clipboard.setData(ClipboardData(text: _rawJson!)),
@@ -122,6 +123,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
                     child: PreviewCanvas(
                       device: _device,
                       onDeviceChanged: (d) => setState(() => _device = d),
+                      status: _status,
                       parsed: _parsed,
                       refusalText: _refusalText,
                     ),
@@ -133,6 +135,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
                       rawJson: _rawJson,
                       status: _status,
                       refusalText: _refusalText,
+                      parsed: _parsed,
                     ),
                   ),
                 ],
@@ -146,8 +149,9 @@ class _BuilderScreenState extends State<BuilderScreen> {
 }
 
 class _TopBar extends StatelessWidget {
+  final GenerationStatus status;
   final VoidCallback? onCopyJson;
-  const _TopBar({this.onCopyJson});
+  const _TopBar({required this.status, this.onCopyJson});
 
   @override
   Widget build(BuildContext context) {
@@ -157,11 +161,24 @@ class _TopBar extends StatelessWidget {
       color: BuilderTheme.panelBg,
       child: Row(
         children: [
+          // Wordmark: a small diamond mark + the name. The mark gives the
+          // identity a geometry that reads at a glance, distinct from plain
+          // text. The "builder" badge scopes it to this surface.
+          Container(
+            width: 20,
+            height: 20,
+            decoration: BoxDecoration(
+              color: BuilderTheme.accent,
+              borderRadius: BorderRadius.circular(5),
+            ),
+            child: const Icon(Icons.auto_awesome, size: 13, color: Colors.white),
+          ),
+          const SizedBox(width: 8),
           const Text(
             'valoric',
             style: TextStyle(
               color: BuilderTheme.fg,
-              fontSize: 18,
+              fontSize: 17,
               fontWeight: FontWeight.w700,
               letterSpacing: -0.3,
             ),
@@ -183,6 +200,8 @@ class _TopBar extends StatelessWidget {
             ),
           ),
           const Spacer(),
+          _StatusDot(status: status),
+          const SizedBox(width: 12),
           if (onCopyJson != null)
             TextButton.icon(
               onPressed: onCopyJson,
@@ -195,6 +214,39 @@ class _TopBar extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// A compact canonical status indicator: a colored dot + short label reflecting
+/// the current [GenerationStatus]. The dot pulses while generating so an in-flight
+// generation reads as live, not stalled.
+class _StatusDot extends StatelessWidget {
+  final GenerationStatus status;
+  const _StatusDot({required this.status});
+
+  @override
+  Widget build(BuildContext context) {
+    final (label, color, icon) = switch (status) {
+      GenerationStatus.idle => ('Idle', BuilderTheme.fgFaint, Icons.circle_outlined),
+      GenerationStatus.generating => ('Generating', BuilderTheme.accent, Icons.autorenew),
+      GenerationStatus.ready => ('Ready', BuilderTheme.green, Icons.check_circle_outline),
+      GenerationStatus.refused => ('Refused', BuilderTheme.red, Icons.error_outline),
+      GenerationStatus.error => ('Error', BuilderTheme.red, Icons.warning_amber_rounded),
+    };
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 15, color: color),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: TextStyle(
+            color: color, fontSize: 12, fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
     );
   }
 }

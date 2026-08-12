@@ -5,6 +5,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../ai/generator.dart';
 import '../emit/emit.dart';
 import '../ir/ir.dart';
 import 'app_theme.dart';
@@ -14,6 +15,7 @@ enum DeviceFrame { mobile, tablet, desktop }
 class PreviewCanvas extends StatelessWidget {
   final DeviceFrame device;
   final ValueChanged<DeviceFrame> onDeviceChanged;
+  final GenerationStatus status;
   final PApp? parsed;
   final String? refusalText;
 
@@ -21,6 +23,7 @@ class PreviewCanvas extends StatelessWidget {
     super.key,
     required this.device,
     required this.onDeviceChanged,
+    required this.status,
     required this.parsed,
     this.refusalText,
   });
@@ -51,11 +54,81 @@ class PreviewCanvas extends StatelessWidget {
       return _RefusalSurface(text: refusalText!);
     }
     if (parsed == null) {
-      return const _EmptyStage();
+      // No app yet: a loading pulse while generating, otherwise an honest empty state.
+      return status == GenerationStatus.generating
+          ? const _LoadingStage()
+          : const _EmptyStage();
     }
-    return _DeviceFrame(
-      device: device,
-      child: ValoricApp(app: parsed!.app),
+    // We have an app (current or previous). A persistent AnimatedSwitcher keyed on
+    // the document instance crossfades between generations; while a new one generates
+    // it swaps in a loading stage. First mount shows the app with no animation.
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 250),
+      switchInCurve: Curves.easeOut,
+      switchOutCurve: Curves.easeIn,
+      transitionBuilder: (child, animation) {
+        final scale = Tween<double>(begin: 0.98, end: 1.0).animate(animation);
+        return FadeTransition(
+          opacity: animation,
+          child: ScaleTransition(scale: scale, child: child),
+        );
+      },
+      child: status == GenerationStatus.generating
+          ? const _LoadingStage(key: ValueKey('loading'))
+          : _DeviceFrame(
+              key: ValueKey(parsed),
+              device: device,
+              child: ValoricApp(app: parsed!.app),
+            ),
+    );
+  }
+}
+
+class _LoadingStage extends StatefulWidget {
+  const _LoadingStage({super.key});
+
+  @override
+  State<_LoadingStage> createState() => _LoadingStageState();
+}
+
+class _LoadingStageState extends State<_LoadingStage>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  )..repeat(reverse: true);
+
+  late final Animation<double> _opacity =
+      Tween<double>(begin: 0.35, end: 1.0).animate(_controller);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        FadeTransition(
+          opacity: _opacity,
+          child: Container(
+            width: 18,
+            height: 18,
+            decoration: const BoxDecoration(
+              color: BuilderTheme.accent,
+              shape: BoxShape.circle,
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        const Text(
+          'Generating…',
+          style: TextStyle(color: BuilderTheme.fgFaint, fontSize: 13),
+        ),
+      ],
     );
   }
 }
@@ -134,7 +207,7 @@ class _DeviceButton extends StatelessWidget {
 class _DeviceFrame extends StatelessWidget {
   final DeviceFrame device;
   final Widget child;
-  const _DeviceFrame({required this.device, required this.child});
+  const _DeviceFrame({super.key, required this.device, required this.child});
 
   @override
   Widget build(BuildContext context) {

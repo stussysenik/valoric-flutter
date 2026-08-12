@@ -96,8 +96,8 @@ class MockGenerator implements Generator {
             'style': {'bg': 'paper-deep', 'pad': 'comfy', 'border': {'w': 'hair'}},
             'kids': _pos([
               _n('brand', 'text', {'content': 'Valoric', 'style': {'weight': 'bold', 'step': '2', 'track': 'tight'}}),
-              _n('n1', 'text', {'content': 'Features', 'style': {'fg': 'ink-soft', 'track': 'snug'}}),
-              _n('n2', 'text', {'content': 'About', 'style': {'fg': 'ink-soft', 'track': 'snug'}}),
+              _n('n1', 'text', {'content': 'Features', 'style': {'fg': 'ink-soft', 'step': '0', 'weight': 'medium'}}),
+              _n('n2', 'text', {'content': 'About', 'style': {'fg': 'ink-soft', 'step': '0', 'weight': 'medium'}}),
               _n('cta', 'button', {'label': 'Get Started', 'act': {'a': 'toggle', 'cell': 'cta-flag'}, 'style': {'bg': 'blue-mid', 'pad': 'comfy', 'radius': 'full'}}),
             ]),
           }),
@@ -107,21 +107,28 @@ class MockGenerator implements Generator {
             'style': {'align': 'center', 'pad': 'open'},
             'kids': _pos([
               _n('h1', 'text', {'content': 'Build interfaces with a sentence.', 'style': {'align': 'center', 'step': '7', 'weight': 'bold', 'family': 'serif'}}),
-              _n('h2', 'text', {'content': 'Describe the app you want. Valoric generates a live, working interface — honest states and all.', 'style': {'align': 'center', 'fg': 'ink-soft', 'measure': 'wide'}}),
+              _n('h2', 'text', {'content': 'Describe the app you want. Valoric generates a live, working interface — honest states and all.', 'style': {'align': 'center', 'fg': 'ink-soft', 'step': '1', 'weight': 'regular', 'measure': 'wide'}}),
               _n('hero-cta', 'button', {'label': 'Try it', 'act': {'a': 'toggle', 'cell': 'cta-flag'}, 'style': {'bg': 'blue-mid', 'pad': 'comfy', 'radius': 'full'}}),
             ]),
           }),
-          _n('feat', 'each', {
-            'src': 'features',
-            'kids': _pos([_n('card', 'stack', {
-              'dir': 'v',
-              'gap': 'within-group',
-              'style': {'bg': 'paper-mid', 'pad': 'comfy', 'radius': 'l', 'border': {'w': 'hair'}, 'shadow': 'soft'},
-              'kids': _pos([
-                _n('feat-t', 'text', {'content': '', 'style': {'weight': 'bold', 'step': '2'}}),
-                _n('feat-b', 'text', {'content': '', 'style': {'fg': 'ink-soft'}}),
-              ]),
-            })]),
+          _n('feat', 'stack', {
+            'dir': 'v',
+            'gap': 'between-groups',
+            'kids': _pos([
+              _n('feat-h', 'text', {'content': 'Features', 'style': {'step': '3', 'weight': 'medium', 'track': 'tight'}}),
+              _n('feat-list', 'each', {
+                'src': 'features',
+                'kids': _pos([_n('card', 'stack', {
+                  'dir': 'v',
+                  'gap': 'within-group',
+                  'style': {'bg': 'paper-mid', 'pad': 'comfy', 'radius': 'l', 'border': {'w': 'hair'}, 'shadow': 'soft'},
+                  'kids': _pos([
+                    _n('feat-t', 'text', {'content': '', 'style': {'weight': 'bold', 'step': '2'}}),
+                    _n('feat-b', 'text', {'content': '', 'style': {'fg': 'ink-soft', 'step': '1', 'weight': 'regular'}}),
+                  ]),
+                })]),
+              }),
+            ]),
           }),
           _n('foot', 'stack', {
             'dir': 'h',
@@ -129,7 +136,7 @@ class MockGenerator implements Generator {
             'style': {'bg': 'paper-deep', 'pad': 'comfy', 'border': {'w': 'hair'}},
             'kids': _pos([
               _n('foot-b', 'text', {'content': 'Valoric', 'style': {'weight': 'bold'}}),
-              _n('foot-t', 'text', {'content': 'Data you own.', 'style': {'fg': 'ink-soft'}}),
+              _n('foot-t', 'text', {'content': 'Data you own.', 'style': {'fg': 'ink-soft', 'step': '0', 'weight': 'medium'}}),
             ]),
           }),
         ]),

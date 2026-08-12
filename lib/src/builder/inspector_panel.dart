@@ -8,22 +8,30 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../ai/generator.dart';
+import '../ir/ir.dart';
 import 'app_theme.dart';
+import 'style_readback.dart';
 
 class InspectorPanel extends StatelessWidget {
   final String? rawJson;
   final GenerationStatus status;
   final String? refusalText;
+  final PApp? parsed;
 
   const InspectorPanel({
     super.key,
     required this.rawJson,
     required this.status,
     this.refusalText,
+    this.parsed,
   });
 
   @override
   Widget build(BuildContext context) {
+    final readback = parsed == null
+        ? const StyleReadback({})
+        : collectStyleTokens(parsed!.app);
+
     return Container(
       color: BuilderTheme.panelBg,
       child: Column(
@@ -32,6 +40,10 @@ class InspectorPanel extends StatelessWidget {
           _Header(title: 'Inspector'),
           _StatusRow(status: status, refusalText: refusalText),
           const Divider(height: 1),
+          if (!readback.isEmpty) ...[
+            _StyleReadback(readback: readback),
+            const Divider(height: 1),
+          ],
           Expanded(
             child: _JsonView(rawJson: rawJson),
           ),
@@ -144,5 +156,113 @@ class _JsonView extends StatelessWidget {
   String _prettyPrint(String raw) {
     final decoded = jsonDecode(raw);
     return const JsonEncoder.withIndent('  ').convert(decoded);
+  }
+}
+
+/// The style-token readback — the distinct non-default tokens the document uses,
+/// grouped by category. Derived from the parsed tree, so it can only ever show
+/// tokens that passed both gates. Hidden entirely when every node is default.
+class _StyleReadback extends StatelessWidget {
+  final StyleReadback readback;
+  const _StyleReadback({required this.readback});
+
+  static const _order = [
+    'paint',
+    'step',
+    'weight',
+    'track',
+    'family',
+    'radius',
+    'shadow',
+    'border',
+  ];
+
+  static const _labels = {
+    'paint': 'Paint',
+    'step': 'Type step',
+    'weight': 'Weight',
+    'track': 'Tracking',
+    'family': 'Family',
+    'radius': 'Radius',
+    'shadow': 'Shadow',
+    'border': 'Border',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'STYLE TOKENS',
+            style: TextStyle(
+              color: BuilderTheme.fgFaint,
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 1.1,
+            ),
+          ),
+          const SizedBox(height: 12),
+          for (final category in _order)
+            if (readback.tokens[category] != null)
+              _CategoryRow(
+                label: _labels[category]!,
+                tokens: readback.tokens[category]!,
+              ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CategoryRow extends StatelessWidget {
+  final String label;
+  final List<String> tokens;
+  const _CategoryRow({required this.label, required this.tokens});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              color: BuilderTheme.fgFaint,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final token in tokens)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: BuilderTheme.accent.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                  child: Text(
+                    token,
+                    style: const TextStyle(
+                      color: BuilderTheme.fg,
+                      fontSize: 11,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 }

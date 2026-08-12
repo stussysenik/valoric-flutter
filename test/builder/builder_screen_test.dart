@@ -72,9 +72,11 @@ void main() {
     await tester.pump();
     await tester.pumpAndSettle();
 
-    // The refusal view shows the gate/path/msg, and the JSON view still shows
-    // the raw document (the honest surface — both are visible).
-    expect(find.text('Refused'), findsOneWidget);
+    // The refusal surfaces in two honest places: the inspector status row and
+    // the canonical top-bar status indicator — both read "Refused", so two
+    // matches is correct, not duplication. The refusal view also shows the
+    // gate/path/msg, and the JSON view still shows the raw document.
+    expect(find.text('Refused'), findsNWidgets(2));
     expect(find.textContaining('Generation refused'), findsOneWidget);
   });
 }
