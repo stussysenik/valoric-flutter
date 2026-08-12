@@ -1,105 +1,39 @@
-// Valoric for Flutter — launch surface. Loads the canonical todos corpus,
-// runs it through both gates, and either renders the live app or surfaces the
-// refusal honestly. No fake success: a refused document shows *why*, not a blank
-// screen.
+// Valoric for Flutter — the builder is the product surface.
 //
-// The corpus is embedded at compile time (see lib/src/corpus/todos_corpus.dart)
-// so the demo is self-contained — no server or asset-pipeline dependency.
+// A prompt becomes a live, interactive app: a natural-language sentence goes
+// into the left rail, the LLM returns Valoric IR JSON, the two-gate parser is
+// the judge, and a passing document renders live in the center via the kernel.
+// The generator is injected and selected at launch:
+//   --dart-define=VALORIC_GENERATOR=cerebras  → live Cerebras client
+//   (nothing, or =mock)                       → offline mock, the default
+// so the builder runs with no network out of the box. The Cerebras key comes
+// from --dart-define=CEREBRAS_API_KEY=... (never hardcoded).
 
 import 'package:flutter/material.dart';
 
-import 'src/corpus/todos_corpus.dart';
-import 'src/ir/ir.dart';
-import 'src/ir/parse.dart';
-import 'src/emit/emit.dart';
+import 'src/builder/builder_screen.dart';
 
 void main() {
   runApp(const ValoricRoot());
 }
 
-class ValoricRoot extends StatefulWidget {
+class ValoricRoot extends StatelessWidget {
   const ValoricRoot({super.key});
 
   @override
-  State<ValoricRoot> createState() => _ValoricRootState();
-}
-
-class _ValoricRootState extends State<ValoricRoot> {
-  late final Future<Parsed> _loaded;
-
-  @override
-  void initState() {
-    super.initState();
-    _loaded = _load();
-  }
-
-  Future<Parsed> _load() async {
-    // The embed is a compile-time const, but we still route through the async
-    // FutureBuilder so a refused document (PRefusal) renders the refusal view
-    // rather than throwing.
-    return parseApp(kTodosCorpus);
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Valoric',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(colorSchemeSeed: const Color(0xFF2563EB)),
-      home: FutureBuilder<Parsed>(
-        future: _loaded,
-        builder: (context, snap) {
-          if (snap.hasError) {
-            return Scaffold(
-              body: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text('Load error: ${snap.error}',
-                      style: const TextStyle(color: Colors.red, fontSize: 14)),
-                ),
-              ),
-            );
-          }
-          if (!snap.hasData) {
-            return const Scaffold(
-              body: Center(child: CircularProgressIndicator()),
-            );
-          }
-          final parsed = snap.data!;
-          return switch (parsed) {
-            PApp(app: final app) => ValoricApp(app: app),
-            PRefusal(refusal: final r) => _RefusalView(refusal: r),
-          };
-        },
-      ),
+    const generator = String.fromEnvironment('VALORIC_GENERATOR');
+    final cerebrasKey = switch (generator) {
+      'cerebras' => const String.fromEnvironment('CEREBRAS_API_KEY'),
+      _ => '',
+    };
+
+    return BuilderScreen(
+      key: ValueKey(generator),
+      generator: resolveGenerator(cerebrasKey: cerebrasKey.isEmpty ? null : cerebrasKey),
     );
   }
 }
 
-class _RefusalView extends StatelessWidget {
-  final Refusal refusal;
-  const _RefusalView({required this.refusal});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Refused — gate ${refusal.gate}',
-                  style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 8),
-              Text('at ${refusal.path}'),
-              const SizedBox(height: 8),
-              Text(refusal.msg),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
+// The preview canvas re-exports DeviceFrame; the screen re-exports the resolver.
+// Keep main.dart a thin launch surface — all chrome lives in lib/src/builder/.
