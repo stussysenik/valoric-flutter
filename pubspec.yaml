@@ -1,0 +1,27 @@
+name: valoric
+description: >
+  Valoric for Flutter — the open-source substrate where invalid software is
+  unrepresentable. A closed-algebra IR kernel + exhaustive Flutter emit target.
+  Apps are data; the canvas, the text, and the running app are projections of
+  one artifact.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.9.0
+  flutter: ^3.35.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  crypto: ^3.0.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/corpus/todos.json
