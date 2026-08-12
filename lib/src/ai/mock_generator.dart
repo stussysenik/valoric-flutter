@@ -34,6 +34,9 @@ class MockGenerator implements Generator {
     if (text.contains('tabs') || text.contains('router')) {
       return _tabbedApp;
     }
+    if (text.contains('reading') || text.contains('book') || text.contains('library')) {
+      return _readingList;
+    }
     if (text.contains('todo') || text.contains('task') || text.contains('list')) {
       return _todosApp;
     }
@@ -86,6 +89,155 @@ class MockGenerator implements Generator {
 
   Map<String, dynamic> _doc(List<Map<String, dynamic>> cells, List<Map<String, dynamic>> edges, Map<String, dynamic> root) =>
       {'v': 0, 'cells': cells, 'edges': edges, 'root': root};
+
+  // --- A reading list: two shelves (unread/read) with live counts, per-row
+  // favorites, and literal-key move buttons. Exercises count() derived cells
+  // (live counters via show-int), row-scoped toggle on a path (favorite, works
+  // per-row inside each), and move (literal key — so the move buttons live
+  // OUTSIDE each, one per fixed-key book).
+  //
+  // Node-id note: gate 2's _checkEntry walks into every each and requires ALL
+  // authored node ids to be GLOBALLY unique (it shares one `seen` map), even
+  // though edge resolution matches by authored dst per row-item. So the two
+  // each's prefix their internal ids (u-*/r-*) and each shelf carries its own
+  // field edges — one edge set per shelf, but the same field names. ---
+  Map<String, dynamic> get _readingList {
+    const books = [
+      {'key': 'b1', 'title': 'Atomic Habits'},
+      {'key': 'b2', 'title': 'Deep Work'},
+      {'key': 'b3', 'title': 'The Pragmatic Programmer'},
+    ];
+    const recFields = [
+      {'name': 'key', 'ty': 'str'},
+      {'name': 'title', 'ty': 'str'},
+      {'name': 'fav', 'ty': 'bool'},
+    ];
+    Map<String, dynamic> book(String key, String title) => {
+      't': 'rec',
+      'fields': [
+        {'k': 'key', 'v': key},
+        {'k': 'title', 'v': title},
+        {'k': 'fav', 'v': false},
+      ],
+    };
+    final recTy = {'t': 'rec', 'fields': recFields};
+    return _doc(
+      [
+        {
+          'id': 'unread',
+          'ty': {'t': 'list', 'of': recTy},
+          'init': {
+            't': 'list',
+            'of': recTy,
+            'items': [for (final b in books) book(b['key']!, b['title']!)],
+          },
+        },
+        {
+          'id': 'read',
+          'ty': {'t': 'list', 'of': recTy},
+          'init': {'t': 'list', 'of': recTy, 'items': <String>[]},
+        },
+        // Live counters: derived int cells re-evaluate in pulse whenever a book
+        // moves between shelves, so the badges update without a manual refresh.
+        {'id': 'unread-n', 'ty': 'int', 'from': {'fn': 'count', 'of': {'cell': 'unread'}}},
+        {'id': 'read-n', 'ty': 'int', 'from': {'fn': 'count', 'of': {'cell': 'read'}}},
+      ],
+      [
+        {'src': 'unread-n', 'dst': 'unread-count', 'fn': 'show-int', 'slot': 'text'},
+        {'src': 'read-n', 'dst': 'read-count', 'fn': 'show-int', 'slot': 'text'},
+        // Unread shelf field edges (target the u-* authored ids).
+        {'src': '.title', 'dst': 'u-title', 'fn': 'id-str', 'slot': 'text'},
+        {'src': '.fav', 'dst': 'u-fav-mark', 'fn': 'show-bool', 'slot': 'text'},
+        // Read shelf field edges (target the r-* authored ids).
+        {'src': '.title', 'dst': 'r-title', 'fn': 'id-str', 'slot': 'text'},
+        {'src': '.fav', 'dst': 'r-fav-mark', 'fn': 'show-bool', 'slot': 'text'},
+      ],
+      _n('app', 'stack', {
+        'dir': 'v',
+        'gap': 'between-groups',
+        'kids': _pos([
+          _n('head', 'stack', {
+            'dir': 'v',
+            'gap': 'micro',
+            'kids': _pos([
+              _n('heading', 'text', {'content': 'Reading list', 'style': {'step': '5', 'weight': 'bold', 'track': 'snug'}}),
+              _n('sub', 'text', {'content': 'Two shelves, live counts, favorites.', 'style': {'fg': 'ink-soft', 'step': '0'}}),
+            ]),
+          }),
+          // --- Unread shelf ---
+          _n('unread-head', 'stack', {
+            'dir': 'h',
+            'gap': 'between-groups',
+            'kids': _pos([
+              _n('unread-label', 'text', {'content': 'Unread', 'style': {'weight': 'medium'}}),
+              _n('unread-count', 'text', {'content': '', 'style': {'fg': 'ink-soft', 'step': '0'}}),
+            ]),
+          }),
+          _n('unread-list', 'each', {
+            'src': 'unread',
+            'kids': _pos([_n('u-row', 'stack', {
+              'dir': 'h',
+              'gap': 'micro',
+              'style': {'bg': 'paper-mid', 'pad': 'comfy', 'radius': 'l', 'border': {'w': 'hair'}, 'shadow': 'soft'},
+              'kids': _pos([
+                _n('u-title', 'text', {'content': '', 'style': {'weight': 'medium'}}),
+                _n('u-fav-mark', 'text', {'content': '', 'style': {'fg': 'ink-soft', 'step': '0'}}),
+                _n('u-fav', 'button', {
+                  'label': '♥',
+                  // Row-scoped toggle on a path: bindRow scopes the row step to
+                  // this item's key, so the favorite flips per-row.
+                  'act': {'a': 'toggle', 'path': {'root': 'unread', 'steps': [{'k': 'row', 'v': ''}, {'k': 'field', 'v': 'fav'}]}},
+                  'style': {'radius': 's', 'border': {'w': 'hair'}},
+                }),
+              ]),
+            })]),
+          }),
+          // --- Read shelf ---
+          _n('read-head', 'stack', {
+            'dir': 'h',
+            'gap': 'between-groups',
+            'kids': _pos([
+              _n('read-label', 'text', {'content': 'Read', 'style': {'weight': 'medium'}}),
+              _n('read-count', 'text', {'content': '', 'style': {'fg': 'ink-soft', 'step': '0'}}),
+            ]),
+          }),
+          _n('read-list', 'each', {
+            'src': 'read',
+            'kids': _pos([_n('r-row', 'stack', {
+              'dir': 'h',
+              'gap': 'micro',
+              'style': {'bg': 'paper-mid', 'pad': 'comfy', 'radius': 'l', 'border': {'w': 'hair'}, 'shadow': 'soft'},
+              'kids': _pos([
+                _n('r-title', 'text', {'content': '', 'style': {'weight': 'medium'}}),
+                _n('r-fav-mark', 'text', {'content': '', 'style': {'fg': 'ink-soft', 'step': '0'}}),
+                _n('r-fav', 'button', {
+                  'label': '♥',
+                  'act': {'a': 'toggle', 'path': {'root': 'read', 'steps': [{'k': 'row', 'v': ''}, {'k': 'field', 'v': 'fav'}]}},
+                  'style': {'radius': 's', 'border': {'w': 'hair'}},
+                }),
+              ]),
+            })]),
+          }),
+          // --- Move controls (OUTSIDE each: move's key is a literal string, so a
+          // per-row move button is not expressible — one button per fixed-key
+          // book, shuttling it between shelves). ---
+          _n('moves', 'stack', {
+            'dir': 'v',
+            'gap': 'within-group',
+            'kids': _pos([
+              _n('moves-h', 'text', {'content': 'Move', 'style': {'weight': 'medium'}}),
+              for (final b in books)
+                _n('move-${b['key']}', 'button', {
+                  'label': b['title'],
+                  'act': {'a': 'move', 'from': 'unread', 'to': 'read', 'key': b['key']},
+                  'style': {'border': {'w': 'hair'}, 'pad': 'comfy', 'radius': 'full'},
+                }),
+            ]),
+          }),
+        ]),
+      }),
+    );
+  }
 
   // --- A landing page: nav, hero, features (each over a list), footer. ---
   Map<String, dynamic> get _landingPage {

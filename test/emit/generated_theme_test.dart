@@ -118,4 +118,47 @@ void main() {
     expect(find.text('9'), findsOneWidget);
     expect(find.text('4'), findsOneWidget);
   });
+
+  testWidgets('moving a book unread -> read updates both live counts',
+      (tester) async {
+    await tester.pumpWidget(
+        MaterialApp(home: ValoricApp(app: await _appFrom('a reading list'))));
+    await tester.pumpAndSettle();
+
+    // Seeded: all three books on the unread shelf, none on read.
+    expect(find.text('3'), findsOneWidget); // unread count
+    expect(find.text('0'), findsOneWidget); // read count
+
+    // The move button is labeled with the book title. It lives OUTSIDE the
+    // each (move's key is a literal string), so it's the only InkWell carrying
+    // that label — the row title is a plain Text, not an InkWell.
+    await tester.tap(find.widgetWithText(InkWell, 'Atomic Habits'));
+    await tester.pumpAndSettle();
+
+    // One book left unread (3 -> 2), one arrived on the read shelf (0 -> 1).
+    // The count is the unambiguous signal here: the move buttons (outside the
+    // each) always carry every title as a label, so title text alone can't
+    // distinguish shelves. The live counters prove the move landed.
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+  });
+
+  testWidgets('tapping favorite flips the per-row indicator', (tester) async {
+    await tester.pumpWidget(
+        MaterialApp(home: ValoricApp(app: await _appFrom('a reading list'))));
+    await tester.pumpAndSettle();
+
+    // Three rows, all fav=false -> three "false" indicators, no "true" yet.
+    expect(find.text('true'), findsNothing);
+    expect(find.text('false'), findsNWidgets(3));
+
+    // The ♥ favorite button is row-scoped via toggle on a path. There's one
+    // per row; tap the first.
+    await tester.tap(find.widgetWithText(InkWell, '♥').first);
+    await tester.pumpAndSettle();
+
+    // Exactly one row flipped true; the other two stay false.
+    expect(find.text('true'), findsOneWidget);
+    expect(find.text('false'), findsNWidgets(2));
+  });
 }
