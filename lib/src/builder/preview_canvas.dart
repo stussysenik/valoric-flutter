@@ -18,6 +18,7 @@ class PreviewCanvas extends StatelessWidget {
   final GenerationStatus status;
   final PApp? parsed;
   final String? refusalText;
+  final ValueChanged<String>? onTry;
 
   const PreviewCanvas({
     super.key,
@@ -26,6 +27,7 @@ class PreviewCanvas extends StatelessWidget {
     required this.status,
     required this.parsed,
     this.refusalText,
+    this.onTry,
   });
 
   @override
@@ -57,7 +59,7 @@ class PreviewCanvas extends StatelessWidget {
       // No app yet: a loading pulse while generating, otherwise an honest empty state.
       return status == GenerationStatus.generating
           ? const _LoadingStage()
-          : const _EmptyStage();
+          : _EmptyStage(onTry: onTry);
     }
     // We have an app (current or previous). A persistent AnimatedSwitcher keyed on
     // the document instance crossfades between generations; while a new one generates
@@ -249,7 +251,19 @@ class _DeviceFrame extends StatelessWidget {
 }
 
 class _EmptyStage extends StatelessWidget {
-  const _EmptyStage();
+  final ValueChanged<String>? onTry;
+  const _EmptyStage({this.onTry});
+
+  /// One example prompt per document type — each maps to a real dispatch in
+  /// `MockGenerator`, so tapping a chip builds a distinct, working app.
+  static const _examples = [
+    _Example('Landing', 'a landing page for a note-taking app'),
+    _Example('Dashboard', 'an analytics dashboard'),
+    _Example('Gallery', 'a photo gallery'),
+    _Example('Tabs', 'an app with tabs'),
+    _Example('Todos', 'a todo list'),
+    _Example('Settings', 'a settings form'),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -257,18 +271,71 @@ class _EmptyStage extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(Icons.smartphone_outlined,
-            size: 48, color: BuilderTheme.fgFaint.withValues(alpha: 0.5)),
-        const SizedBox(height: 16),
+            size: 44, color: BuilderTheme.fgFaint.withValues(alpha: 0.5)),
+        const SizedBox(height: 14),
         const Text(
-          'Describe an app and hit Generate.',
+          'Try one, or write your own.',
           style: TextStyle(color: BuilderTheme.fgMuted, fontSize: 15),
         ),
-        const SizedBox(height: 6),
-        Text(
-          'The live preview appears here.',
-          style: TextStyle(color: BuilderTheme.fgFaint, fontSize: 13),
+        const SizedBox(height: 16),
+        SizedBox(
+          height: 40,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            itemCount: _examples.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (context, i) {
+              final ex = _examples[i];
+              return _ExampleChip(
+                label: ex.label,
+                onTap: onTry == null ? null : () => onTry!(ex.prompt),
+              );
+            },
+          ),
         ),
       ],
+    );
+  }
+}
+
+class _Example {
+  final String label;
+  final String prompt;
+  const _Example(this.label, this.prompt);
+}
+
+class _ExampleChip extends StatelessWidget {
+  final String label;
+  final VoidCallback? onTap;
+  const _ExampleChip({required this.label, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onTap != null;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(9),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: BuilderTheme.panelRaised,
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(color: BuilderTheme.border),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: enabled ? BuilderTheme.fg : BuilderTheme.fgFaint,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

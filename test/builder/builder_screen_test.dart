@@ -59,6 +59,30 @@ void main() {
     expect(find.text('No document yet.'), findsNothing);
   });
 
+  testWidgets('tapping an example prompt fills the rail and generates', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: BuilderScreen(generator: MockGenerator())),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // The empty state shows example chips — one per document type.
+    expect(find.text('Dashboard'), findsOneWidget);
+
+    // Tapping "Dashboard" drops its prompt into the rail and runs it.
+    await tester.tap(find.text('Dashboard'));
+    await tester.pump(); // start generating
+    await tester.pumpAndSettle();
+
+    // The prompt rail now holds the dashboard prompt (it also landed in
+    // history, so assert the rail's TextField value, not a rendered count),
+    // and the preview rendered.
+    final rail = tester.widget<TextField>(find.byType(TextField));
+    expect(rail.controller!.text, 'an analytics dashboard');
+    expect(find.text('Passed both gates'), findsOneWidget);
+  });
+
   testWidgets('a refused document surfaces the refusal, not a blank', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

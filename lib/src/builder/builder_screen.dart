@@ -88,6 +88,14 @@ class _BuilderScreenState extends State<BuilderScreen> {
         TextSelection.collapsed(offset: prompt.length);
   }
 
+  /// An example prompt was tapped in the empty state: drop it into the rail and
+  /// run it, exactly as if the user had typed it and hit Generate.
+  void _tryExample(String prompt) {
+    _promptController.text = prompt;
+    _promptController.selection = TextSelection.collapsed(offset: prompt.length);
+    _generate();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Theme(
@@ -126,6 +134,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
                       status: _status,
                       parsed: _parsed,
                       refusalText: _refusalText,
+                      onTry: _tryExample,
                     ),
                   ),
                   const VerticalDivider(width: 1),
