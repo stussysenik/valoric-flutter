@@ -17,7 +17,7 @@ void main() {
       home: Scaffold(
         body: PreviewCanvas(
           device: DeviceFrame.desktop,
-          onDeviceChanged: (_) {},
+          onTry: null,
           status: status,
           parsed: parsed,
           refusalText: refusal,
@@ -40,7 +40,7 @@ void main() {
     await tester.pumpWidget(_harness(GenerationStatus.idle, null, null));
 
     // The empty state invites a tap-to-try, not a blank slate.
-    expect(find.text('Try one, or write your own.'), findsOneWidget);
+    expect(find.textContaining('Synthesize a Live App'), findsOneWidget);
     expect(find.byType(AnimatedSwitcher), findsNothing);
   });
 
