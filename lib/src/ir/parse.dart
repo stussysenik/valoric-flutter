@@ -1032,6 +1032,7 @@ void _applies(NodeKind k, Style s, String path) {
         _g2('\$path.style.fg',
             'a stack bears no type; fg belongs to text-bearing nodes (text, button, input)');
       case NText() || NButton() || NInput():
+        {} // text-bearing nodes may carry a fg
       case NEach():
         _g2('\$path.style.fg',
             'a repeater bears no type; fg belongs to text-bearing nodes (text, button, input)');
@@ -1055,6 +1056,7 @@ void _applies(NodeKind k, Style s, String path) {
         _g2('\$path.style.motion',
             'a text node has no state flips; motion belongs to interactive nodes (button, input)');
       case NButton() || NInput():
+        {} // interactive nodes may carry motion
       case NEach():
         _g2('\$path.style.motion',
             'a repeater has no state flips; motion belongs to interactive nodes (button, input)');
@@ -1075,6 +1077,7 @@ void _applies(NodeKind k, Style s, String path) {
         _g2('\$path.style.step',
             'a stack bears no type; steps belong to text-bearing nodes (text, button, input)');
       case NText() || NButton() || NInput():
+        {} // text-bearing nodes may carry a step
       case NEach():
         _g2('\$path.style.step',
             'a repeater bears no type; steps belong to text-bearing nodes (text, button, input)');
