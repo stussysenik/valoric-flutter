@@ -93,12 +93,12 @@ class MockGenerator implements Generator {
           _n('nav', 'stack', {
             'dir': 'h',
             'gap': 'between-groups',
-            'style': {'bg': 'paper-deep', 'pad': 'comfy'},
+            'style': {'bg': 'paper-deep', 'pad': 'comfy', 'border': {'w': 'hair'}},
             'kids': _pos([
-              _n('brand', 'text', {'content': 'Valoric', 'style': {'weight': 'bold', 'step': '2'}}),
-              _n('n1', 'text', {'content': 'Features', 'style': {'fg': 'ink-soft'}}),
-              _n('n2', 'text', {'content': 'About', 'style': {'fg': 'ink-soft'}}),
-              _n('cta', 'button', {'label': 'Get Started', 'act': {'a': 'toggle', 'cell': 'cta-flag'}, 'style': {'bg': 'blue-mid', 'pad': 'comfy', 'radius': 'm'}}),
+              _n('brand', 'text', {'content': 'Valoric', 'style': {'weight': 'bold', 'step': '2', 'track': 'tight'}}),
+              _n('n1', 'text', {'content': 'Features', 'style': {'fg': 'ink-soft', 'track': 'snug'}}),
+              _n('n2', 'text', {'content': 'About', 'style': {'fg': 'ink-soft', 'track': 'snug'}}),
+              _n('cta', 'button', {'label': 'Get Started', 'act': {'a': 'toggle', 'cell': 'cta-flag'}, 'style': {'bg': 'blue-mid', 'pad': 'comfy', 'radius': 'full'}}),
             ]),
           }),
           _n('hero', 'stack', {
@@ -106,9 +106,9 @@ class MockGenerator implements Generator {
             'gap': 'between-sections',
             'style': {'align': 'center', 'pad': 'open'},
             'kids': _pos([
-              _n('h1', 'text', {'content': 'Build interfaces with a sentence.', 'style': {'align': 'center', 'step': '7', 'weight': 'bold'}}),
+              _n('h1', 'text', {'content': 'Build interfaces with a sentence.', 'style': {'align': 'center', 'step': '7', 'weight': 'bold', 'family': 'serif'}}),
               _n('h2', 'text', {'content': 'Describe the app you want. Valoric generates a live, working interface — honest states and all.', 'style': {'align': 'center', 'fg': 'ink-soft', 'measure': 'wide'}}),
-              _n('hero-cta', 'button', {'label': 'Try it', 'act': {'a': 'toggle', 'cell': 'cta-flag'}, 'style': {'bg': 'blue-mid', 'pad': 'comfy', 'radius': 'm'}}),
+              _n('hero-cta', 'button', {'label': 'Try it', 'act': {'a': 'toggle', 'cell': 'cta-flag'}, 'style': {'bg': 'blue-mid', 'pad': 'comfy', 'radius': 'full'}}),
             ]),
           }),
           _n('feat', 'each', {
@@ -116,7 +116,7 @@ class MockGenerator implements Generator {
             'kids': _pos([_n('card', 'stack', {
               'dir': 'v',
               'gap': 'within-group',
-              'style': {'bg': 'paper-mid', 'pad': 'comfy', 'radius': 'm'},
+              'style': {'bg': 'paper-mid', 'pad': 'comfy', 'radius': 'l', 'border': {'w': 'hair'}, 'shadow': 'soft'},
               'kids': _pos([
                 _n('feat-t', 'text', {'content': '', 'style': {'weight': 'bold', 'step': '2'}}),
                 _n('feat-b', 'text', {'content': '', 'style': {'fg': 'ink-soft'}}),
@@ -126,7 +126,7 @@ class MockGenerator implements Generator {
           _n('foot', 'stack', {
             'dir': 'h',
             'gap': 'between-groups',
-            'style': {'bg': 'paper-deep', 'pad': 'comfy'},
+            'style': {'bg': 'paper-deep', 'pad': 'comfy', 'border': {'w': 'hair'}},
             'kids': _pos([
               _n('foot-b', 'text', {'content': 'Valoric', 'style': {'weight': 'bold'}}),
               _n('foot-t', 'text', {'content': 'Data you own.', 'style': {'fg': 'ink-soft'}}),
@@ -157,30 +157,30 @@ class MockGenerator implements Generator {
         'dir': 'v',
         'gap': 'between-groups',
         'kids': _pos([
-          _n('title', 'text', {'content': 'Todos', 'style': {'step': '5', 'weight': 'bold'}}),
-          _n('new', 'input', {'cell': 'draft', 'placeholder': 'What needs doing?', 'style': {'pad': 'comfy', 'radius': 'm'}}),
+          _n('title', 'text', {'content': 'Todos', 'style': {'step': '5', 'weight': 'bold', 'track': 'snug'}}),
+          _n('new', 'input', {'cell': 'draft', 'placeholder': 'What needs doing?', 'style': {'pad': 'comfy', 'radius': 'm', 'border': {'w': 'hair'}}}),
           _n('add', 'button', {
             'label': 'Add',
             'act': {'a': 'append', 'list': 'todos', 'seq': 'seq', 'fields': [{'name': 'txt', 'from': {'cell': 'draft'}}]},
-            'style': {'bg': 'blue-mid', 'pad': 'comfy', 'radius': 'm'},
+            'style': {'bg': 'blue-mid', 'pad': 'comfy', 'radius': 'full'},
           }),
           _n('list', 'each', {
             'src': 'todos',
             'kids': _pos([_n('row', 'stack', {
               'dir': 'h',
               'gap': 'micro',
-              'style': {'bg': 'paper-mid', 'pad': 'comfy', 'radius': 'm'},
+              'style': {'bg': 'paper-mid', 'pad': 'comfy', 'radius': 'l', 'border': {'w': 'hair'}, 'shadow': 'soft'},
               'kids': _pos([
                 _n('task', 'text', {'content': ''}),
                 _n('mark', 'button', {
                   'label': '✓',
                   'act': {'a': 'toggle', 'path': {'root': 'todos', 'steps': [{'k': 'row', 'v': ''}, {'k': 'field', 'v': 'done'}]}},
-                  'style': {'radius': 's'},
+                  'style': {'radius': 's', 'border': {'w': 'hair'}},
                 }),
                 _n('del', 'button', {
                   'label': 'Drop',
                   'act': {'a': 'drop', 'list': 'todos', 'key': {'field': 'key'}},
-                  'style': {'fg': 'red-mid'},
+                  'style': {'fg': 'red-mid', 'border': {'w': 'hair'}, 'radius': 's'},
                 }),
               ]),
             })]),
@@ -206,26 +206,28 @@ class MockGenerator implements Generator {
         'gap': 'between-groups',
         'style': {'pad': 'comfy'},
         'kids': _pos([
-          _n('h', 'text', {'content': 'Profile', 'style': {'step': '5', 'weight': 'bold'}}),
-          _n('name-in', 'input', {'cell': 'name', 'placeholder': 'Name', 'style': {'pad': 'comfy', 'radius': 'm'}}),
-          _n('email-in', 'input', {'cell': 'email', 'placeholder': 'Email', 'style': {'pad': 'comfy', 'radius': 'm'}}),
+          _n('h', 'text', {'content': 'Profile', 'style': {'step': '5', 'weight': 'bold', 'track': 'snug'}}),
+          _n('name-in', 'input', {'cell': 'name', 'placeholder': 'Name', 'style': {'pad': 'comfy', 'radius': 'm', 'border': {'w': 'hair'}}}),
+          _n('email-in', 'input', {'cell': 'email', 'placeholder': 'Email', 'style': {'pad': 'comfy', 'radius': 'm', 'border': {'w': 'hair'}}}),
           _n('dark-row', 'stack', {
             'dir': 'h',
             'gap': 'between-groups',
+            'style': {'bg': 'paper-mid', 'pad': 'comfy', 'radius': 'l', 'border': {'w': 'hair'}, 'shadow': 'soft'},
             'kids': _pos([
-              _n('dark-l', 'text', {'content': 'Dark mode'}),
-              _n('dark-t', 'button', {'label': 'Toggle', 'act': {'a': 'toggle', 'cell': 'dark'}, 'style': {'bg': 'blue-mid', 'pad': 'comfy', 'radius': 'm'}}),
+              _n('dark-l', 'text', {'content': 'Dark mode', 'style': {'weight': 'medium'}}),
+              _n('dark-t', 'button', {'label': 'Toggle', 'act': {'a': 'toggle', 'cell': 'dark'}, 'style': {'bg': 'blue-mid', 'pad': 'comfy', 'radius': 'full'}}),
             ]),
           }),
           _n('note-row', 'stack', {
             'dir': 'h',
             'gap': 'between-groups',
+            'style': {'bg': 'paper-mid', 'pad': 'comfy', 'radius': 'l', 'border': {'w': 'hair'}, 'shadow': 'soft'},
             'kids': _pos([
-              _n('note-l', 'text', {'content': 'Notifications'}),
-              _n('note-t', 'button', {'label': 'Toggle', 'act': {'a': 'toggle', 'cell': 'notify'}, 'style': {'bg': 'blue-mid', 'pad': 'comfy', 'radius': 'm'}}),
+              _n('note-l', 'text', {'content': 'Notifications', 'style': {'weight': 'medium'}}),
+              _n('note-t', 'button', {'label': 'Toggle', 'act': {'a': 'toggle', 'cell': 'notify'}, 'style': {'bg': 'blue-mid', 'pad': 'comfy', 'radius': 'full'}}),
             ]),
           }),
-          _n('save', 'button', {'label': 'Save', 'act': {'a': 'toggle', 'cell': 'saved'}, 'style': {'bg': 'green-mid', 'pad': 'comfy', 'radius': 'm'}}),
+          _n('save', 'button', {'label': 'Save', 'act': {'a': 'toggle', 'cell': 'saved'}, 'style': {'bg': 'green-mid', 'pad': 'comfy', 'radius': 'full', 'shadow': 'mid'}}),
         ]),
       }),
     );

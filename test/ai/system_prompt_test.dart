@@ -16,12 +16,13 @@ void main() {
   test('prompt teaches the closed style tokens', () {
     for (final tok in [
       'start', 'center', 'end', 'stretch', // align
-      'subtle', 'soft', 'mid', 'bold', 'heavy', // ink
+      'ink-subtle', 'ink-soft', 'paper-deep', 'blue-mid', 'red-deep', // paint (bg/fg)
       'sans', 'serif', 'mono', // family
       'thin', 'light', 'regular', 'medium', 'bold', 'heavy', // weight
       's', 'm', 'l', 'full', // radius
+      '"hair"', '"thin"', '"thick"', // border stroke (object form)
     ]) {
-      expect(kIrSystemPrompt, contains('"$tok"'),
+      expect(kIrSystemPrompt, contains(tok),
           reason: 'prompt is missing style token "$tok"');
     }
   });

@@ -77,10 +77,13 @@ IDs match [a-z][a-z0-9-]{0,63}. Node kinds (closed set):
 
 Apply to any node. Omit any field rather than guessing — defaults are deliberate.
   align..... "start" | "center" | "end" | "stretch"
-  bg/fg...... { "role":"fg"|"bg"|"border"|"accent" | { "ink":"subtle"|"soft"|"mid"|"bold"|"heavy" }
-                | { "paper":"soft"|"mid"|"deep" } | { "blue":"soft"|"mid"|"deep" }
-                | { "amber":"soft"|"mid"|"deep" } | { "green":"soft"|"mid"|"deep" } | { "red":"soft"|"mid"|"deep" }
-  border..... "hair" | "thin" | "thick"
+  bg/fg...... "ink-subtle"|"ink-soft"|"ink-mid"|"ink-bold"|"ink-heavy"
+                | "paper-soft"|"paper-mid"|"paper-deep"
+                | "blue-soft"|"blue-mid"|"blue-deep"
+                | "amber-soft"|"amber-mid"|"amber-deep"
+                | "green-soft"|"green-mid"|"green-deep"
+                | "red-soft"|"red-mid"|"red-deep"
+  border..... { "w": "hair" | "thin" | "thick" }
   family..... "sans" | "serif" | "mono"
   measure.... "tight" | "snug" | "comfy" | "open" | "wide"
   pad........ same as measure
