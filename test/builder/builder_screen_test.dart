@@ -48,14 +48,15 @@ void main() {
 
     // Enter a prompt and tap Generate.
     await tester.enterText(find.byType(TextField), 'a landing page');
+    await tester.ensureVisible(find.text('Generate'));
     await tester.tap(find.text('Generate'));
 
     // The mock returns synchronously-ish; settle the async generate + rebuild.
     await tester.pump(); // start generating
     await tester.pumpAndSettle();
 
-    // Status flipped to "Passed both gates" and the preview mounted a real app.
-    expect(find.text('Passed both gates'), findsOneWidget);
+    // Status flipped to "Passed both gates" in both top bar and inspector, and preview mounted a real app.
+    expect(find.text('Passed both gates'), findsNWidgets(2));
     expect(find.text('No document yet.'), findsNothing);
   });
 
@@ -71,6 +72,7 @@ void main() {
     expect(find.text('Dashboard'), findsOneWidget);
 
     // Tapping "Dashboard" drops its prompt into the rail and runs it.
+    await tester.ensureVisible(find.text('Dashboard'));
     await tester.tap(find.text('Dashboard'));
     await tester.pump(); // start generating
     await tester.pumpAndSettle();
@@ -80,7 +82,7 @@ void main() {
     // and the preview rendered.
     final rail = tester.widget<TextField>(find.byType(TextField));
     expect(rail.controller!.text, 'an analytics dashboard');
-    expect(find.text('Passed both gates'), findsOneWidget);
+    expect(find.text('Passed both gates'), findsNWidgets(2));
   });
 
   testWidgets('a refused document surfaces the refusal, not a blank', (tester) async {
@@ -92,6 +94,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'anything');
+    await tester.ensureVisible(find.text('Generate'));
     await tester.tap(find.text('Generate'));
     await tester.pump();
     await tester.pumpAndSettle();

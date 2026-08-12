@@ -33,11 +33,11 @@ class InspectorPanel extends StatelessWidget {
         : collectStyleTokens(parsed!.app);
 
     return Container(
-      color: BuilderTheme.panelBg,
+      color: BuilderTheme.panelBgOf(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Header(title: 'Inspector'),
+          const _Header(title: 'Inspector'),
           _StatusRow(status: status, refusalText: refusalText),
           const Divider(height: 1),
           if (!readback.isEmpty) ...[
@@ -65,8 +65,8 @@ class _Header extends StatelessWidget {
       alignment: Alignment.centerLeft,
       child: Text(
         title.toUpperCase(),
-        style: const TextStyle(
-          color: BuilderTheme.fgFaint,
+        style: TextStyle(
+          color: BuilderTheme.fgFaintOf(context),
           fontSize: 11,
           fontWeight: FontWeight.w600,
           letterSpacing: 1.1,
@@ -84,7 +84,7 @@ class _StatusRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (label, color, icon) = switch (status) {
-      GenerationStatus.idle => ('Idle', BuilderTheme.fgFaint, Icons.circle_outlined),
+      GenerationStatus.idle => ('Idle', BuilderTheme.fgFaintOf(context), Icons.circle_outlined),
       GenerationStatus.generating => ('Generating', BuilderTheme.accent, Icons.autorenew),
       GenerationStatus.ready => ('Passed both gates', BuilderTheme.green, Icons.check_circle_outline),
       GenerationStatus.refused => ('Refused', BuilderTheme.red, Icons.error_outline),
@@ -111,8 +111,8 @@ class _StatusRow extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               refusalText!,
-              style: const TextStyle(
-                  color: BuilderTheme.fgMuted, fontSize: 12, height: 1.4),
+              style: TextStyle(
+                  color: BuilderTheme.fgMutedOf(context), fontSize: 12, height: 1.4),
             ),
           ],
         ],
@@ -128,10 +128,10 @@ class _JsonView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (rawJson == null) {
-      return const Center(
+      return Center(
         child: Text(
           'No document yet.',
-          style: TextStyle(color: BuilderTheme.fgFaint, fontSize: 13),
+          style: TextStyle(color: BuilderTheme.fgFaintOf(context), fontSize: 13),
         ),
       );
     }
@@ -143,11 +143,11 @@ class _JsonView extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       child: SelectableText(
         pretty,
-        style: const TextStyle(
-          color: BuilderTheme.fgMuted,
+        style: TextStyle(
+          color: BuilderTheme.fgMutedOf(context),
           fontSize: 11.5,
           height: 1.5,
-          fontFeatures: [FontFeature.tabularFigures()],
+          fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),
     );
@@ -195,10 +195,10 @@ class _StyleReadback extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'STYLE TOKENS',
             style: TextStyle(
-              color: BuilderTheme.fgFaint,
+              color: BuilderTheme.fgFaintOf(context),
               fontSize: 10,
               fontWeight: FontWeight.w600,
               letterSpacing: 1.1,
@@ -231,8 +231,8 @@ class _CategoryRow extends StatelessWidget {
         children: [
           Text(
             label,
-            style: const TextStyle(
-              color: BuilderTheme.fgFaint,
+            style: TextStyle(
+              color: BuilderTheme.fgFaintOf(context),
               fontSize: 11,
               fontWeight: FontWeight.w600,
             ),
@@ -248,14 +248,14 @@ class _CategoryRow extends StatelessWidget {
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
                     color: BuilderTheme.accent.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(5),
+                    borderRadius: BorderRadius.circular(BuilderTheme.radiusControl),
                   ),
                   child: Text(
                     token,
-                    style: const TextStyle(
-                      color: BuilderTheme.fg,
+                    style: TextStyle(
+                      color: BuilderTheme.fgOf(context),
                       fontSize: 11,
-                      fontFeatures: [FontFeature.tabularFigures()],
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ),
