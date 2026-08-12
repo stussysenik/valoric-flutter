@@ -9,13 +9,15 @@ publish_to: none
 
 environment:
   sdk: ^3.9.0
-  flutter: ^3.35.0
+  flutter: ^3.41.0
 
 dependencies:
   flutter:
     sdk: flutter
   crypto: ^3.0.6
   http: ^1.6.0
+  shadcn_ui: ^0.56.1
+  mix: ^2.1.0
 
 dev_dependencies:
   flutter_test:
