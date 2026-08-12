@@ -9,7 +9,7 @@
 // Faithful to the one-walk architecture of kernel/emit/Emit.hx, parameterized by
 // Target; here the "target" is a Flutter widget tree.
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Align;
 
 import '../eval/eval.dart';
 import '../ir/ir.dart';
@@ -70,18 +70,41 @@ class Emit {
         return Padding(
           padding: _pad(n.style),
           child: Text(c,
+              textAlign: _textAlign(n.style),
               style: TextStyle(
                   color: _fgColor(n.style),
                   fontSize: _fontSize(n.style),
                   fontWeight: _fontWeight(n.style),
-                  fontFamily: _fontFamily(n.style))),
+                  fontFamily: _fontFamily(n.style),
+                  letterSpacing: _letterSpacing(n.style))),
         );
       case NButton(label: final l, act: _):
+        final bs = n.style;
         return Padding(
-          padding: _pad(n.style),
-          child: ElevatedButton(
-            onPressed: () => step(Eval.press(rt, n.id)),
-            child: Text(l),
+          padding: _pad(bs),
+          child: Container(
+            decoration: _decoration(bs),
+            clipBehavior:
+                bs.radius != null ? Clip.antiAlias : Clip.none,
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: () => step(Eval.press(rt, n.id)),
+                borderRadius: bs.radius != null
+                    ? BorderRadius.circular(_radius(bs.radius!))
+                    : null,
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                  child: Text(l,
+                      style: TextStyle(
+                          color: _buttonFg(bs),
+                          fontWeight: _fontWeight(bs),
+                          fontSize: _fontSize(bs),
+                          letterSpacing: _letterSpacing(bs))),
+                ),
+              ),
+            ),
           ),
         );
       case NInput(cell: final cell, placeholder: final p):
@@ -102,13 +125,19 @@ class Emit {
     final children = kids.map((e) => node(rt, Node(e.id, e.k, style: e.style, role: e.role), step)).toList();
     final gap = _gap(g);
     final axis = d == Dir.dh ? Axis.horizontal : Axis.vertical;
+    final content = axis == Axis.vertical
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: _gapBetween(children, gap))
+        : Row(children: _gapBetween(children, gap));
+    final deco = _decoration(style);
+    final hasSurface = deco != null || style.bg != null;
     return Container(
-      color: _bgColor(style),
-      child: axis == Axis.vertical
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: _gapBetween(children, gap))
-          : Row(children: _gapBetween(children, gap)),
+      padding: style.pad != null ? _pad(style) : null,
+      decoration: deco,
+      color: hasSurface ? null : _bgColor(style),
+      clipBehavior: deco != null ? Clip.antiAlias : Clip.none,
+      child: content,
     );
   }
 
@@ -353,3 +382,96 @@ String? _fontFamily(Style s) => switch (s.family) {
       Family.FmMono => 'monospace',
       null => null,
     };
+
+  // --- Surface, type, and control refinements. These close the gap between the
+  // closed Style algebra and what actually paints: card depth (border + shadow +
+  // radius), stack padding, styled buttons, and letter-spacing. ---
+
+  /// A decorated surface for any node that declares one (bg, border, shadow, or
+  /// radius). Returns null when there's nothing to decorate, so callers keep their
+  /// flat default. The bg paint fills the box; border/shadow/radius layer on top.
+  BoxDecoration? _decoration(Style s) {
+    final radius = s.radius;
+    final border = s.border;
+    final shadow = s.shadow;
+    if (radius == null && border == null && shadow == null && s.bg == null) {
+      return null;
+    }
+    return BoxDecoration(
+      color: s.bg != null ? _paintToColor(s.bg!) : null,
+      borderRadius:
+          radius != null ? BorderRadius.circular(_radius(radius)) : null,
+      border: border != null
+          ? Border.all(color: _strokeColor(border), width: _strokeWidth(border))
+          : null,
+      boxShadow: shadow != null
+          ? [
+              BoxShadow(
+                  color: _shadowColor(shadow),
+                  blurRadius: _shadowBlur(shadow),
+                  offset: Offset(0, _shadowOffset(shadow)))
+            ]
+          : null,
+    );
+  }
+
+  double _radius(Radius r) => switch (r) {
+        Radius.RaS => 4,
+        Radius.RaM => 8,
+        Radius.RaL => 12,
+        Radius.RaFull => 999,
+      };
+
+  Color _strokeColor(Stroke s) => switch (s) {
+        Stroke.SkHair => const Color(0x1A000000),
+        Stroke.SkThin => const Color(0x26000000),
+        Stroke.SkThick => const Color(0x33000000),
+      };
+
+  double _strokeWidth(Stroke s) => switch (s) {
+        Stroke.SkHair => 0.5,
+        Stroke.SkThin => 1,
+        Stroke.SkThick => 2,
+      };
+
+  Color _shadowColor(Elev e) => switch (e) {
+        Elev.ElSoft => const Color(0x0A000000),
+        Elev.ElMid => const Color(0x14000000),
+        Elev.ElDeep => const Color(0x1F000000),
+        Elev.ElHard => const Color(0x2A000000),
+      };
+
+  double _shadowBlur(Elev e) => switch (e) {
+        Elev.ElSoft => 8,
+        Elev.ElMid => 16,
+        Elev.ElDeep => 24,
+        Elev.ElHard => 40,
+      };
+
+  double _shadowOffset(Elev e) => switch (e) {
+        Elev.ElSoft => 1,
+        Elev.ElMid => 4,
+        Elev.ElDeep => 8,
+        Elev.ElHard => 12,
+      };
+
+  TextAlign? _textAlign(Style s) => switch (s.align) {
+        Align.AlStart => TextAlign.start,
+        Align.AlCenter => TextAlign.center,
+        Align.AlEnd => TextAlign.end,
+        Align.AlStretch => TextAlign.start,
+        null => null,
+      };
+
+  double? _letterSpacing(Style s) => switch (s.track) {
+        Track.TrTight => -0.5,
+        Track.TrSnug => -0.2,
+        Track.TrNormal => 0,
+        Track.TrLoose => 0.5,
+        null => null,
+      };
+
+  /// Button text color: white on a filled (bg) surface, otherwise the declared fg
+  /// (or the dark default). Keeps a generated CTA legible on its own fill.
+  Color _buttonFg(Style s) =>
+      s.bg != null ? const Color(0xFFFFFFFF) : _fgColor(s);

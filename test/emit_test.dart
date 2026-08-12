@@ -14,7 +14,7 @@ void main() {
 
     // The corpus root is a stack with an input ("new") and an "Add" button.
     expect(find.byType(TextField), findsOneWidget);
-    expect(find.widgetWithText(ElevatedButton, 'Add'), findsOneWidget);
+    expect(find.widgetWithText(InkWell, 'Add'), findsOneWidget);
   });
 
   testWidgets('typing + add appends a row to the live list', (tester) async {
@@ -23,15 +23,15 @@ void main() {
     await tester.pumpAndSettle();
 
     // No rows before adding: the "Drop" button is rendered once per row.
-    expect(find.widgetWithText(ElevatedButton, 'Drop'), findsNothing);
+    expect(find.widgetWithText(InkWell, 'Drop'), findsNothing);
 
     await tester.enterText(find.byType(TextField), 'buy milk');
     await tester.pump();
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Add'));
+    await tester.tap(find.widgetWithText(InkWell, 'Add'));
     await tester.pumpAndSettle();
 
     // One appended row now renders — and its txt surfaces in the live tree.
-    expect(find.widgetWithText(ElevatedButton, 'Drop'), findsOneWidget);
+    expect(find.widgetWithText(InkWell, 'Drop'), findsOneWidget);
     expect(find.text('buy milk'), findsAtLeastNWidgets(1));
   });
 }
