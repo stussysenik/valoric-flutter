@@ -37,6 +37,9 @@ class MockGenerator implements Generator {
     if (text.contains('todo') || text.contains('task') || text.contains('list')) {
       return _todosApp;
     }
+    if (text.contains('poll') || text.contains('vote') || text.contains('voting')) {
+      return _pollApp;
+    }
     if (text.contains('setting') || text.contains('profile') || text.contains('form')) {
       return _settingsForm;
     }
@@ -94,7 +97,12 @@ class MockGenerator implements Generator {
         {'key': 'f2', 'title': 'Honest', 'body': 'Empty, loading, and error states are designed — not banners over broken lists.'},
         {'key': 'f3', 'title': 'Yours', 'body': 'Every document is plain data you can read, version, and own.'},
       ])],
-      [],
+      [
+        // Field edges feed each'd card text from the row — the same pattern the
+        // todos app uses to render per-item text. Without these, the cards are blank.
+        {'src': '.title', 'dst': 'feat-t', 'fn': 'id-str', 'slot': 'text'},
+        {'src': '.body', 'dst': 'feat-b', 'fn': 'id-str', 'slot': 'text'},
+      ],
       _n('app', 'stack', {
         'dir': 'v',
         'gap': 'page',
@@ -201,6 +209,56 @@ class MockGenerator implements Generator {
               ]),
             })]),
           }),
+        ]),
+      }),
+    );
+  }
+
+  // --- A poll: a live-updating vote counter. Exercises AIncr (whole-cell int
+  // increment) and show-int edges — the richest interactive pattern in the
+  // library. Each option is a fixed int cell; a Vote button increments it, and the
+  // count re-renders through a show-int edge on the next frame. ---
+
+  Map<String, dynamic> get _pollApp {
+    const options = [
+      {'key': 'o1', 'label': 'Dark mode by default', 'start': 12},
+      {'key': 'o2', 'label': 'Inline AI editing', 'start': 9},
+      {'key': 'o3', 'label': 'Offline-first sync', 'start': 4},
+    ];
+    return _doc(
+      [for (final o in options) _intCell(o['key'] as String, o['start'] as int)],
+      [
+        for (final o in options)
+          {'src': o['key'], 'dst': 'count-${o['key']}', 'fn': 'show-int', 'slot': 'text'},
+      ],
+      _n('app', 'stack', {
+        'dir': 'v',
+        'gap': 'between-groups',
+        'style': {'pad': 'comfy'},
+        'kids': _pos([
+          _n('head', 'stack', {
+            'dir': 'v',
+            'gap': 'micro',
+            'kids': _pos([
+              _n('title', 'text', {'content': 'Which feature should we build next?', 'style': {'step': '5', 'weight': 'bold', 'track': 'snug'}}),
+              _n('sub', 'text', {'content': 'Tap to vote. Counts update live.', 'style': {'fg': 'ink-soft', 'step': '0'}}),
+            ]),
+          }),
+          for (final o in options)
+            _n('row-${o['key']}', 'stack', {
+              'dir': 'h',
+              'gap': 'between-groups',
+              'style': {'bg': 'paper-mid', 'pad': 'comfy', 'radius': 'l', 'border': {'w': 'hair'}, 'shadow': 'soft'},
+              'kids': _pos([
+                _n('label-${o['key']}', 'text', {'content': o['label'] as String, 'style': {'weight': 'medium'}}),
+                _n('count-${o['key']}', 'text', {'content': '', 'style': {'step': '3', 'weight': 'bold'}}),
+                _n('vote-${o['key']}', 'button', {
+                  'label': 'Vote',
+                  'act': {'a': 'incr', 'cell': o['key']},
+                  'style': {'bg': 'blue-mid', 'pad': 'comfy', 'radius': 'full'},
+                }),
+              ]),
+            }),
         ]),
       }),
     );

@@ -80,4 +80,42 @@ void main() {
     expect(find.text('Welcome back'), findsNothing);
     expect(find.text('MRR'), findsOneWidget); // a stat card unique to the Stats screen
   });
+
+  testWidgets('the landing page feature cards render their title and body',
+      (tester) async {
+    await tester
+        .pumpWidget(MaterialApp(home: ValoricApp(app: await _appFrom('a landing page'))));
+    await tester.pumpAndSettle();
+
+    // The headline app's three feature cards are fed by field edges, so each
+    // title and its body are present.
+    expect(find.text('Fast'), findsOneWidget);
+    expect(find.text('Honest'), findsOneWidget);
+    expect(find.text('Yours'), findsOneWidget);
+    expect(
+        find.text(
+            'Builds in seconds, not minutes. Describe it, see it, ship it.'),
+        findsOneWidget);
+  });
+
+  testWidgets('tapping Vote increments that option count by exactly one',
+      (tester) async {
+    await tester
+        .pumpWidget(MaterialApp(home: ValoricApp(app: await _appFrom('a poll'))));
+    await tester.pumpAndSettle();
+
+    // Seeded counts: Dark mode 12, Inline AI 9, Offline sync 4.
+    expect(find.text('12'), findsOneWidget);
+    expect(find.text('9'), findsOneWidget);
+    expect(find.text('4'), findsOneWidget);
+
+    // Tap the first option's Vote button (Dark mode, seeded 12).
+    await tester.tap(find.widgetWithText(InkWell, 'Vote').first);
+    await tester.pumpAndSettle();
+
+    // That option increments 12 -> 13; the others are unchanged.
+    expect(find.text('13'), findsOneWidget);
+    expect(find.text('9'), findsOneWidget);
+    expect(find.text('4'), findsOneWidget);
+  });
 }
