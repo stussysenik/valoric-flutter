@@ -39,7 +39,8 @@ void main() {
       (tester) async {
     await tester.pumpWidget(_harness(GenerationStatus.idle, null, null));
 
-    expect(find.text('Describe an app and hit Generate.'), findsOneWidget);
+    // The empty state invites a tap-to-try, not a blank slate.
+    expect(find.text('Try one, or write your own.'), findsOneWidget);
     expect(find.byType(AnimatedSwitcher), findsNothing);
   });
 
