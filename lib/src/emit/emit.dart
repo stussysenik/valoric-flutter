@@ -15,6 +15,26 @@ import '../eval/eval.dart';
 import '../ir/ir.dart';
 import '../scale/style.dart';
 
+/// The generated app's own theme — a cohesive light palette seeded from the paint
+/// algebra's blue-deep. Every generated app wraps its [Scaffold] in this so ripples,
+/// focus rings, input borders and button states inherit one palette instead of the
+/// default Material blue. Seeded (not hand-tuned) so it can't drift from the paints the
+/// mock documents already use for their accent.
+class GeneratedAppTheme {
+  const GeneratedAppTheme();
+
+  static const _blueDeep = Color(0xFF2563EB); // PBlue.blueDeep — the accent seed.
+
+  ThemeData get light => ThemeData(
+        useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: _blueDeep,
+          brightness: Brightness.light,
+        ),
+        scaffoldBackgroundColor: const Color(0xFFF9FAFB), // paper-soft.
+      );
+}
+
 /// Root widget: holds the live runtime and re-folds + re-renders on every step.
 /// An interaction is never a crash — Eval returns a Stepped, and only SOk
 /// advances the runtime; a Refusal leaves the last good state standing.
@@ -48,11 +68,14 @@ class _ValoricAppState extends State<ValoricApp> {
   @override
   Widget build(BuildContext context) {
     final doc = Eval.fold(rt, {});
-    return Scaffold(
-      backgroundColor: _bgColor(doc.root.style),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          child: Emit.node(rt, doc.root, _onStepped),
+    return Theme(
+      data: const GeneratedAppTheme().light,
+      child: Scaffold(
+        backgroundColor: _bgColor(doc.root.style),
+        body: SafeArea(
+          child: SingleChildScrollView(
+            child: Emit.node(rt, doc.root, _onStepped),
+          ),
         ),
       ),
     );
@@ -79,36 +102,10 @@ class Emit {
                   letterSpacing: _letterSpacing(n.style))),
         );
       case NButton(label: final l, act: _):
-        final bs = n.style;
-        return Padding(
-          padding: _pad(bs),
-          child: Container(
-            decoration: _decoration(bs),
-            clipBehavior:
-                bs.radius != null ? Clip.antiAlias : Clip.none,
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: () => step(Eval.press(rt, n.id)),
-                borderRadius: bs.radius != null
-                    ? BorderRadius.circular(_radius(bs.radius!))
-                    : null,
-                child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                  child: Text(l,
-                      style: TextStyle(
-                          color: _buttonFg(bs),
-                          fontWeight: _fontWeight(bs),
-                          fontSize: _fontSize(bs),
-                          letterSpacing: _letterSpacing(bs))),
-                ),
-              ),
-            ),
-          ),
-        );
+        return _button(rt, n.id, l, n.style, step);
       case NInput(cell: final cell, placeholder: final p):
-        return _Input(rt: rt, id: n.id, cell: cell, placeholder: p, step: step);
+        return _Input(
+            rt: rt, id: n.id, cell: cell, placeholder: p, style: n.style, step: step);
       case NEach(src: final src, kids: final kids):
         return _each(rt, src, kids, step);
       case NImg(src: final s, alt: final a):
@@ -205,12 +202,66 @@ class Emit {
   }
 
   static Widget _img(String src, String alt) {
+    // A soft paper-tone placeholder with the alt text — reads as intentional
+    // media reserved for the slot, not a broken image. The subtle inset border
+    // echoes the document's own hairline strokes.
     return Container(
       height: 120,
-      color: const Color(0xFFE5E7EB),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF3F4F6), // paper-mid.
+        border: Border.all(color: const Color(0x1A000000)),
+        borderRadius: BorderRadius.circular(8),
+      ),
       alignment: Alignment.center,
-      child: Text(alt.isEmpty ? src : alt,
-          style: const TextStyle(color: Color(0xFF9CA3AF))),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.image_outlined,
+              size: 24, color: const Color(0xFF9CA3AF).withValues(alpha: 0.7)),
+          if (alt.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(alt,
+                style: const TextStyle(
+                    color: Color(0xFF9CA3AF), fontSize: 12)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// A button renders as one of two intentional variants driven by the style
+  /// algebra — the LLM picks the variant by styling the node, no new IR:
+  ///  - filled: a `bg` paint is set → bg fill + white text, no border.
+  ///  - ghost:  no `bg` → transparent + declared border (if any) + fg text.
+  /// Both clip their InkWell ripple to the node's radius.
+  static Widget _button(
+      Rt rt, String id, String label, Style bs, void Function(Stepped) step) {
+    final filled = bs.bg != null;
+    return Padding(
+      padding: _pad(bs),
+      child: Container(
+        decoration: _decoration(bs),
+        clipBehavior: bs.radius != null ? Clip.antiAlias : Clip.none,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () => step(Eval.press(rt, id)),
+            borderRadius: bs.radius != null
+                ? BorderRadius.circular(_radius(bs.radius!))
+                : null,
+            child: Padding(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+              child: Text(label,
+                  style: TextStyle(
+                      color: filled ? const Color(0xFFFFFFFF) : _fgColor(bs),
+                      fontWeight: _fontWeight(bs),
+                      fontSize: _fontSize(bs),
+                      letterSpacing: _letterSpacing(bs))),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -234,6 +285,7 @@ class _Input extends StatefulWidget {
   final String id;
   final String cell;
   final String placeholder;
+  final Style style;
   final void Function(Stepped) step;
 
   const _Input(
@@ -241,6 +293,7 @@ class _Input extends StatefulWidget {
       required this.id,
       required this.cell,
       required this.placeholder,
+      required this.style,
       required this.step});
 
   @override
@@ -280,14 +333,27 @@ class _InputState extends State<_Input> {
 
   @override
   Widget build(BuildContext context) {
+    final s = widget.style;
+    final radius = s.radius;
+    // The node's border drives the field's border; a borderless node falls back to
+    // a subtle underline so it never reads as a bare default OutlineInputBorder.
+    final border = s.border != null
+        ? OutlineInputBorder(
+            borderRadius: BorderRadius.circular(_radius(radius ?? Radius.RaM)),
+            borderSide: BorderSide(
+                color: _strokeColor(s.border!), width: _strokeWidth(s.border!)),
+          )
+        : const UnderlineInputBorder();
     return Padding(
-      padding: _pad(const Style()),
+      padding: _pad(s),
       child: TextField(
         controller: _c,
         focusNode: _focus,
         decoration: InputDecoration(
           hintText: widget.placeholder,
-          border: const OutlineInputBorder(),
+          border: border,
+          enabledBorder: border,
+          focusedBorder: border,
           isDense: true,
         ),
         onChanged: (t) => widget.step(Eval.edit(widget.rt, widget.id, t)),
@@ -471,7 +537,3 @@ String? _fontFamily(Style s) => switch (s.family) {
         null => null,
       };
 
-  /// Button text color: white on a filled (bg) surface, otherwise the declared fg
-  /// (or the dark default). Keeps a generated CTA legible on its own fill.
-  Color _buttonFg(Style s) =>
-      s.bg != null ? const Color(0xFFFFFFFF) : _fgColor(s);

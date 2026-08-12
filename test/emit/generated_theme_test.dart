@@ -1,0 +1,66 @@
+// Generated-app design-system proof: the generated app renders inside a cohesive
+// light theme seeded from the paint palette's blue-deep (so ripples, focus rings and
+// borders inherit one palette), and buttons render as the two intentional variants
+// the style algebra drives — filled (bg set) and ghost (border, no bg).
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:valoric/src/ai/generator.dart';
+import 'package:valoric/src/ai/mock_generator.dart';
+import 'package:valoric/src/emit/emit.dart';
+import 'package:valoric/src/ir/ir.dart';
+import 'package:valoric/src/ir/parse.dart';
+
+Future<App> _appFrom(String prompt) async {
+  final generated = await const MockGenerator().generate(Prompt(prompt));
+  final parsed = parseApp(generated.json);
+  switch (parsed) {
+    case PRefusal(refusal: final r):
+      fail('parse refused: gate ${r.gate} at "${r.path}": ${r.msg}');
+    case PApp(app: final app):
+      return app;
+  }
+}
+
+void main() {
+  testWidgets('generated app mounts inside the seeded light theme', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: ValoricApp(app: await _appFrom('a landing page'))));
+    await tester.pumpAndSettle();
+
+    // The Scaffold sits inside the GeneratedAppTheme, so resolving the theme at the
+    // Scaffold yields the seeded light scheme — not the MaterialApp's default.
+    final ctx = tester.element(find.byType(Scaffold).first);
+    final scheme = Theme.of(ctx).colorScheme;
+    final expected = ColorScheme.fromSeed(
+        seedColor: const Color(0xFF2563EB), brightness: Brightness.light);
+
+    expect(scheme.primary, expected.primary);
+    expect(scheme.brightness, Brightness.light);
+    expect(Theme.of(ctx).scaffoldBackgroundColor, const Color(0xFFF9FAFB));
+  });
+
+  testWidgets('a filled CTA button renders with its label', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: ValoricApp(app: await _appFrom('a landing page'))));
+    await tester.pumpAndSettle();
+
+    // "Get Started" is a filled button (bg:"blue-mid") in the nav.
+    expect(find.widgetWithText(InkWell, 'Get Started'), findsOneWidget);
+  });
+
+  testWidgets('a ghost button (border, no bg) renders after a row is added',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(home: ValoricApp(app: await _appFrom('a todo list'))));
+    await tester.pumpAndSettle();
+
+    // No rows yet → the ghost "Drop" button (border hair, fg red-mid, no bg) is absent.
+    expect(find.widgetWithText(InkWell, 'Drop'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'buy milk');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(InkWell, 'Add'));
+    await tester.pumpAndSettle();
+
+    // After appending a row, the ghost "Drop" button renders once per row.
+    expect(find.widgetWithText(InkWell, 'Drop'), findsOneWidget);
+  });
+}
