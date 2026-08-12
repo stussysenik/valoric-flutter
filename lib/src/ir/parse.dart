@@ -396,8 +396,24 @@ Expr _readExpr(JsonValue? v, String path, [int d = 0]) {
       if (d + 1 > Ir.MAX_EXPR) {
         _g1(path, 'an expression nests past MAX_EXPR=${Ir.MAX_EXPR}');
       }
-      _keys(o, path, ['fn', 'of']);
       final name = _str(o['fn'], '\$path.fn');
+      if (name == 'filter') {
+        // filter carries a payload (field + predicate), so it has no single-word
+        // wire form — readFn refuses it and we read the predicate here. The gate-2
+        // check (_predOperand) validates field existence + predicate type later.
+        // The field name is a parameter, not a source, so it is keyed `on` —
+        // `field` is a reserved tag (Gate 1 counts tag keys and rejects >1 source,
+        // so {fn, field} at top level would refuse as "2 sources").
+        _keys(o, path, ['fn', 'of', 'on', 'to']);
+        return XFn(
+          FFilter(Pred(
+            _str(o['on'], '\$path.on'),
+            _readExpr(o['to'], '\$path.to', d + 1),
+          )),
+          _readExpr(o['of'], '\$path.of', d + 1),
+        );
+      }
+      _keys(o, path, ['fn', 'of']);
       final f = Ir.readFn(name);
       if (f == null) _g1('\$path.fn', 'unknown fn "$name"');
       return XFn(f, _readExpr(o['of'], '\$path.of', d + 1));

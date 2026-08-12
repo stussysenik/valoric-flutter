@@ -40,6 +40,9 @@ class MockGenerator implements Generator {
     if (text.contains('ranked') || text.contains('reorder') || text.contains('priority')) {
       return _reorderList;
     }
+    if (text.contains('inbox') || text.contains('filter') || text.contains('category') || text.contains('facet')) {
+      return _filterList;
+    }
     if (text.contains('reading') || text.contains('book') || text.contains('library')) {
       return _readingList;
     }
@@ -538,6 +541,132 @@ class MockGenerator implements Generator {
                 'style': {'border': {'w': 'hair'}, 'pad': 'comfy', 'radius': 'full'},
               }),
             ]),
+          }),
+        ]),
+      }),
+    );
+  }
+
+  // --- A filterable list: a filter-derived each source driven by `set` buttons.
+  // The first document whose `each` reads a *computed* list: `shown` re-evaluates
+  // on every pulse when `cur` changes (derived cells re-evaluate when a source
+  // changes, eval.dart:254), so tapping a category button re-filters the list and
+  // the live count badge updates in one frame. Exercises the filter λ, which is
+  // fully wired in eval+check but was unreachable from a parsed document until the
+  // parser's payload-carrying wire form. ---
+  //
+  // The each reads `shown` (derived), so its field edges target row-scoped ids
+  // exactly like an authored-list each — the row binding is identical whether the
+  // source is authored or computed. Category buttons live OUTSIDE the each: they
+  // `set` the top-level `cur` cell (no row scoping). ---
+  Map<String, dynamic> get _filterList {
+    const items = [
+      {'key': 'i1', 'title': 'Write the brief', 'category': 'work'},
+      {'key': 'i2', 'title': 'Ship the landing', 'category': 'work'},
+      {'key': 'i3', 'title': 'Sketch the workflow', 'category': 'work'},
+      {'key': 'i4', 'title': 'Call the plumber', 'category': 'home'},
+      {'key': 'i5', 'title': 'Plan the week', 'category': 'home'},
+      {'key': 'i6', 'title': 'Read the new book', 'category': 'leisure'},
+    ];
+    const recFields = [
+      {'name': 'key', 'ty': 'str'},
+      {'name': 'title', 'ty': 'str'},
+      {'name': 'category', 'ty': 'str'},
+    ];
+    Map<String, dynamic> rec(String key, String title, String category) => {
+      't': 'rec',
+      'fields': [
+        {'k': 'key', 'v': key},
+        {'k': 'title', 'v': title},
+        {'k': 'category', 'v': category},
+      ],
+    };
+    final recTy = {'t': 'rec', 'fields': recFields};
+    return _doc(
+      [
+        {
+          'id': 'items',
+          'ty': {'t': 'list', 'of': recTy},
+          'init': {
+            't': 'list',
+            'of': recTy,
+            'items': [for (final it in items) rec(it['key']!, it['title']!, it['category']!)],
+          },
+        },
+        // The active category. The filter predicate reads this cell reactively, so
+        // a `set` re-derives `shown` — the whole point of the document.
+        {'id': 'cur', 'ty': 'str', 'init': 'work'},
+        {
+          'id': 'shown',
+          'ty': {'t': 'list', 'of': recTy},
+          'from': {
+            'fn': 'filter',
+            'of': {'cell': 'items'},
+            'on': 'category',
+            'to': {'cell': 'cur'},
+          },
+        },
+        {'id': 'shown-n', 'ty': 'int', 'from': {'fn': 'count', 'of': {'cell': 'shown'}}},
+      ],
+      [
+        {'src': 'shown-n', 'dst': 'count', 'fn': 'show-int', 'slot': 'text'},
+        {'src': '.title', 'dst': 'title', 'fn': 'id-str', 'slot': 'text'},
+        {'src': '.category', 'dst': 'pill', 'fn': 'id-str', 'slot': 'text'},
+      ],
+      _n('app', 'stack', {
+        'dir': 'v',
+        'gap': 'between-groups',
+        'kids': _pos([
+          _n('head', 'stack', {
+            'dir': 'v',
+            'gap': 'micro',
+            'kids': _pos([
+              _n('heading', 'text', {'content': 'Inbox', 'style': {'step': '6', 'weight': 'bold', 'track': 'snug'}}),
+              _n('sub', 'text', {'content': 'Filter by category.', 'style': {'fg': 'ink-soft', 'step': '0'}}),
+            ]),
+          }),
+          // --- Category controls (OUTSIDE each: they set a top-level cell) ---
+          _n('controls', 'stack', {
+            'dir': 'h',
+            'gap': 'within-group',
+            'kids': _pos([
+              _n('work-btn', 'button', {
+                'label': 'Work',
+                'act': {'a': 'set', 'cell': 'cur', 'to': 'work'},
+                'style': {'bg': 'blue-mid', 'pad': 'comfy', 'radius': 'full'},
+              }),
+              _n('home-btn', 'button', {
+                'label': 'Home',
+                'act': {'a': 'set', 'cell': 'cur', 'to': 'home'},
+                'style': {'border': {'w': 'hair'}, 'pad': 'comfy', 'radius': 'full'},
+              }),
+              _n('leisure-btn', 'button', {
+                'label': 'Leisure',
+                'act': {'a': 'set', 'cell': 'cur', 'to': 'leisure'},
+                'style': {'border': {'w': 'hair'}, 'pad': 'comfy', 'radius': 'full'},
+              }),
+            ]),
+          }),
+          _n('status', 'stack', {
+            'dir': 'h',
+            'gap': 'within-group',
+            'kids': _pos([
+              _n('count', 'text', {'content': '', 'style': {'fg': 'ink-soft', 'step': '0'}}),
+              _n('count-label', 'text', {'content': 'items', 'style': {'fg': 'ink-soft', 'step': '0'}}),
+            ]),
+          }),
+          // --- The list: each over the DERIVED `shown` cell ---
+          _n('list', 'each', {
+            'src': 'shown',
+            'kids': _pos([_n('row', 'stack', {
+              'dir': 'h',
+              'gap': 'micro',
+              'style': {'bg': 'paper-mid', 'pad': 'comfy', 'radius': 'l', 'border': {'w': 'hair'}, 'shadow': 'soft'},
+              'kids': _pos([
+                _n('title', 'text', {'content': '', 'style': {'weight': 'medium'}}),
+                _n('pill', 'text', {'content': '', 'style': {'fg': 'ink-soft', 'step': '0'}}),
+              ]),
+            })]),
           }),
         ]),
       }),

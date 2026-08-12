@@ -151,8 +151,9 @@ class Pred {
 }
 
 // The λs. The collection λs (FSort, FFilter, FProject) carry a payload, so they
-// have no single-word wire form: readFn refuses them and no parsed document can
-// hold one. They are reachable from a built App, which is what the typing rules
+// have no single-word wire form: readFn refuses them. filter is reachable from a
+// parsed document via its {fn,of,field,to} payload form (parse._readExpr); sort and
+// project remain reachable only from a built App, which is what the typing rules
 // are stated over.
 sealed class Fn {
   const Fn();

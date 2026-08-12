@@ -161,6 +161,34 @@ void main() {
     expect(find.text('false'), findsNWidgets(2));
   });
 
+  testWidgets('a filterable list filters by category and updates a live count',
+      (tester) async {
+    await tester.pumpWidget(
+        MaterialApp(home: ValoricApp(app: await _appFrom('an inbox'))));
+    await tester.pumpAndSettle();
+
+    // Seeded: cur="work" -> three work titles, count badge reads "3".
+    expect(find.text('3'), findsOneWidget);
+    expect(find.text('Write the brief'), findsOneWidget);
+    expect(find.text('Call the plumber'), findsNothing); // a home title, filtered out
+
+    // Tap "Home" (a `set` button outside the each) -> cur becomes "home",
+    // shown re-derives, two home titles render, count reads "2".
+    await tester.tap(find.widgetWithText(InkWell, 'Home'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('Call the plumber'), findsOneWidget);
+    expect(find.text('Write the brief'), findsNothing); // a work title, now gone
+
+    // Tap "Leisure" -> one leisure title, count reads "1".
+    await tester.tap(find.widgetWithText(InkWell, 'Leisure'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('Read the new book'), findsOneWidget);
+  });
+
   testWidgets('the kanban board seeds three live column counts', (tester) async {
     await tester
         .pumpWidget(MaterialApp(home: ValoricApp(app: await _appFrom('a kanban board'))));
