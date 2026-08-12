@@ -12,8 +12,17 @@
 import 'package:flutter/material.dart' hide Align;
 
 import '../eval/eval.dart';
+import '../eval/history.dart';
 import '../ir/ir.dart';
+import '../scale/parametric.dart';
 import '../scale/style.dart';
+
+/// The unit an interaction reports: a structured [DevEvent] (what happened —
+/// the pressed button+label, the typed text, the teleport target) paired with
+/// the [Stepped] result. Threading the event through the walk is what makes the
+/// ledger data-first: the history records *what the user did*, not just the
+/// state that resulted.
+typedef StepFn = void Function(DevEvent event, Stepped result);
 
 /// The generated app's own theme — a cohesive light palette seeded from the paint
 /// algebra's blue-deep. Every generated app wraps its [Scaffold] in this so ripples,
@@ -23,15 +32,15 @@ import '../scale/style.dart';
 class GeneratedAppTheme {
   const GeneratedAppTheme();
 
-  static const _blueDeep = Color(0xFF2563EB); // PBlue.blueDeep — the accent seed.
+  static const _accent = Color(0xFF5C7CFF); // Valoric electric accent (#5C7CFF)
 
   ThemeData get light => ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: _blueDeep,
+          seedColor: _accent,
           brightness: Brightness.light,
         ),
-        scaffoldBackgroundColor: const Color(0xFFF9FAFB), // paper-soft.
+        scaffoldBackgroundColor: const Color(0xFFFFFFFF), // paper-soft (bg)
       );
 }
 
@@ -40,25 +49,51 @@ class GeneratedAppTheme {
 /// advances the runtime; a Refusal leaves the last good state standing.
 class ValoricApp extends StatefulWidget {
   final App app;
-  const ValoricApp({super.key, required this.app});
+
+  /// When supplied, the app is *controlled*: the parent owns the live [Rt] and
+  /// re-renders this widget with a fresh [rt] after every step. This is the
+  /// seam that lets the builder's data-first ledger record every interaction —
+  /// without it, the canvas holds its own runtime and the ledger never sees a
+  /// press/edit. In uncontrolled mode (no rt/onStepped) the widget drives its
+  /// own runtime, which is what the isolated widget tests rely on.
+  final Rt? rt;
+
+  /// Receives the structured [DevEvent] + [Stepped] for every interaction.
+  /// Ignored in uncontrolled mode.
+  final StepFn? onStepped;
+
+  const ValoricApp({super.key, required this.app, this.rt, this.onStepped});
 
   @override
   State<ValoricApp> createState() => _ValoricAppState();
 }
 
 class _ValoricAppState extends State<ValoricApp> {
-  late Rt rt;
+  /// Uncontrolled runtime — only used when [ValoricApp.rt] is null.
+  Rt? _owned;
+
+  /// The runtime to render from: the parent's when controlled, otherwise the
+  /// widget's own. A controlled parent passes the same logical runtime the
+  /// whole walk reads from, so buttons/inputs evaluate against live state.
+  Rt get _rt => widget.rt ?? (_owned ??= Eval.init(widget.app));
 
   @override
   void initState() {
     super.initState();
-    rt = Eval.init(widget.app);
+    if (widget.rt == null) _owned = Eval.init(widget.app);
   }
 
-  void _onStepped(Stepped stepped) {
+  void _onStepped(DevEvent event, Stepped stepped) {
+    // Controlled: the parent records the event into its ledger and re-renders
+    // us with the resulting rt. We must NOT setState — the parent owns state.
+    if (widget.onStepped != null) {
+      widget.onStepped!(event, stepped);
+      return;
+    }
+    // Uncontrolled (isolated tests): advance our own runtime.
     switch (stepped) {
       case SOk(rt: final next):
-        setState(() => rt = next);
+        setState(() => _owned = next);
       case SRefusal():
         // Surfaces are honest: a refused interaction is a no-op, not a crash.
         break;
@@ -67,14 +102,18 @@ class _ValoricAppState extends State<ValoricApp> {
 
   @override
   Widget build(BuildContext context) {
-    final doc = Eval.fold(rt, {});
-    return Theme(
-      data: const GeneratedAppTheme().light,
-      child: Scaffold(
-        backgroundColor: _bgColor(doc.root.style),
-        body: SafeArea(
-          child: SingleChildScrollView(
-            child: Emit.node(rt, doc.root, _onStepped),
+    final live = _rt;
+    final doc = Eval.fold(live, {});
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Theme(
+        data: const GeneratedAppTheme().light,
+        child: Scaffold(
+          backgroundColor: _bgColor(doc.root.style),
+          body: SafeArea(
+            child: SingleChildScrollView(
+              child: Emit.node(live, doc.root, _onStepped),
+            ),
           ),
         ),
       ),
@@ -85,52 +124,89 @@ class _ValoricAppState extends State<ValoricApp> {
 /// The exhaustive IR→widget walk. Each case renders one NodeKind; the sealed
 // switch guarantees none are silently skipped.
 class Emit {
-  static Widget node(Rt rt, Node n, void Function(Stepped) step) {
+  static Widget node(Rt rt, Node n, StepFn step) {
+    return Builder(
+      builder: (context) {
+        final scope = ParametricScope.of(context);
+        final cfg = scope?.config ?? const ParametricConfig();
+        final selectedId = scope?.selectedNodeId;
+        final isSelected = selectedId == n.id;
+
+        final raw = _nodeRaw(rt, n, step, cfg);
+
+        if (scope?.onSelectNode == null) return raw;
+
+        return MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => scope?.onSelectNode!(n.id),
+            child: Container(
+              decoration: isSelected
+                  ? BoxDecoration(
+                      border: Border.all(color: const Color(0xFF5C7CFF), width: 2),
+                      borderRadius: BorderRadius.circular(4),
+                    )
+                  : null,
+              child: raw,
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  static Widget _nodeRaw(
+      Rt rt, Node n, StepFn step, ParametricConfig cfg) {
     switch (n.k) {
       case NStack(dir: final d, gap: final g, kids: final kids):
-        return _stack(rt, kids, d, g, n.style, step);
+        return _stack(rt, kids, d, g, n.style, step, cfg);
       case NText(content: final c):
         return Padding(
-          padding: _pad(n.style),
+          padding: _pad(n.style, cfg),
           child: Text(c,
               textAlign: _textAlign(n.style),
               style: TextStyle(
                   color: _fgColor(n.style),
-                  fontSize: _fontSize(n.style),
+                  fontSize: _fontSize(n.style, cfg),
                   fontWeight: _fontWeight(n.style),
                   fontFamily: _fontFamily(n.style),
                   letterSpacing: _letterSpacing(n.style))),
         );
       case NButton(label: final l, act: _):
-        return _button(rt, n.id, l, n.style, step);
+        return _button(rt, n.id, l, n.style, step, cfg);
       case NInput(cell: final cell, placeholder: final p):
         return _Input(
-            rt: rt, id: n.id, cell: cell, placeholder: p, style: n.style, step: step);
+            rt: rt, id: n.id, cell: cell, placeholder: p, style: n.style, step: step, cfg: cfg);
       case NEach(src: final src, kids: final kids):
         return _each(rt, src, kids, step);
       case NImg(src: final s, alt: final a):
         return _img(s, a);
       case NGrid(cols: final c, gap: final g, kids: final kids):
-        return _grid(rt, kids, c, g, step);
+        return _grid(rt, kids, c, g, step, cfg);
       case NScreen(at: final at, kids: final kids):
         return _screen(rt, at, kids, step);
     }
   }
 
   static Widget _stack(Rt rt, List<ChildEntry> kids, Dir d, SpaceRank g,
-      Style style, void Function(Stepped) step) {
+      Style style, StepFn step, ParametricConfig cfg) {
     final children = kids.map((e) => node(rt, Node(e.id, e.k, style: e.style, role: e.role), step)).toList();
-    final gap = _gap(g);
+    final gap = _gap(g, cfg);
     final axis = d == Dir.dh ? Axis.horizontal : Axis.vertical;
     final content = axis == Axis.vertical
         ? Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: _gapBetween(children, gap))
-        : Row(children: _gapBetween(children, gap));
-    final deco = _decoration(style);
+        : SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            child: Row(children: _gapBetween(children, gap)),
+          );
+    final deco = _decoration(style, cfg);
     final hasSurface = deco != null || style.bg != null;
     return Container(
-      padding: style.pad != null ? _pad(style) : null,
+      padding: style.pad != null ? _pad(style, cfg) : null,
       decoration: deco,
       color: hasSurface ? null : _bgColor(style),
       clipBehavior: deco != null ? Clip.antiAlias : Clip.none,
@@ -139,7 +215,7 @@ class Emit {
   }
 
   static Widget _each(
-      Rt rt, String src, List<ChildEntry> kids, void Function(Stepped) step) {
+      Rt rt, String src, List<ChildEntry> kids, StepFn step) {
     final items = switch (rt.cells[src]) {
       VList(items: final its) => its,
       _ => const <Val>[],
@@ -157,18 +233,18 @@ class Emit {
             step));
       }
     }
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: rows);
   }
 
   static Widget _grid(Rt rt, List<ChildEntry> kids, Cols cols, SpaceRank g,
-      void Function(Stepped) step) {
+      StepFn step, ParametricConfig cfg) {
     final n = switch (cols) {
       Cols.c2 => 2,
       Cols.c3 => 3,
       Cols.c4 => 4,
       Cols.c6 => 6,
     };
-    final gap = _gap(g);
+    final gap = _gap(g, cfg);
     return LayoutBuilder(
       builder: (context, constraints) {
         final childWidth =
@@ -188,7 +264,7 @@ class Emit {
   }
 
   static Widget _screen(
-      Rt rt, String at, List<ChildEntry> kids, void Function(Stepped) step) {
+      Rt rt, String at, List<ChildEntry> kids, StepFn step) {
     final cur = switch (rt.cells[at]) {
       VStr(value: final s) => s,
       _ => '',
@@ -202,13 +278,10 @@ class Emit {
   }
 
   static Widget _img(String src, String alt) {
-    // A soft paper-tone placeholder with the alt text — reads as intentional
-    // media reserved for the slot, not a broken image. The subtle inset border
-    // echoes the document's own hairline strokes.
     return Container(
       height: 120,
       decoration: BoxDecoration(
-        color: const Color(0xFFF3F4F6), // paper-mid.
+        color: const Color(0xFFF3F4F6),
         border: Border.all(color: const Color(0x1A000000)),
         borderRadius: BorderRadius.circular(8),
       ),
@@ -229,34 +302,31 @@ class Emit {
     );
   }
 
-  /// A button renders as one of two intentional variants driven by the style
-  /// algebra — the LLM picks the variant by styling the node, no new IR:
-  ///  - filled: a `bg` paint is set → bg fill + white text, no border.
-  ///  - ghost:  no `bg` → transparent + declared border (if any) + fg text.
-  /// Both clip their InkWell ripple to the node's radius.
   static Widget _button(
-      Rt rt, String id, String label, Style bs, void Function(Stepped) step) {
+      Rt rt, String id, String label, Style bs, StepFn step, ParametricConfig cfg) {
     final filled = bs.bg != null;
+    final isIconLabel = label.length <= 2;
+    final padH = (isIconLabel ? 10.0 : 18.0) * cfg.paddingScale;
+    final padV = (isIconLabel ? 6.0 : 12.0) * cfg.paddingScale;
     return Padding(
-      padding: _pad(bs),
+      padding: _pad(bs, cfg),
       child: Container(
-        decoration: _decoration(bs),
+        decoration: _decoration(bs, cfg),
         clipBehavior: bs.radius != null ? Clip.antiAlias : Clip.none,
         child: Material(
           color: Colors.transparent,
           child: InkWell(
-            onTap: () => step(Eval.press(rt, id)),
+            onTap: () => step(DevPressed(id, label), Eval.press(rt, id)),
             borderRadius: bs.radius != null
-                ? BorderRadius.circular(_radius(bs.radius!))
+                ? BorderRadius.circular(_radius(bs.radius!, cfg))
                 : null,
             child: Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+              padding: EdgeInsets.symmetric(horizontal: padH, vertical: padV),
               child: Text(label,
                   style: TextStyle(
                       color: filled ? const Color(0xFFFFFFFF) : _fgColor(bs),
                       fontWeight: _fontWeight(bs),
-                      fontSize: _fontSize(bs),
+                      fontSize: _fontSize(bs, cfg),
                       letterSpacing: _letterSpacing(bs))),
             ),
           ),
@@ -286,7 +356,8 @@ class _Input extends StatefulWidget {
   final String cell;
   final String placeholder;
   final Style style;
-  final void Function(Stepped) step;
+  final StepFn step;
+  final ParametricConfig cfg;
 
   const _Input(
       {required this.rt,
@@ -294,7 +365,8 @@ class _Input extends StatefulWidget {
       required this.cell,
       required this.placeholder,
       required this.style,
-      required this.step});
+      required this.step,
+      this.cfg = const ParametricConfig()});
 
   @override
   State<_Input> createState() => _InputState();
@@ -317,8 +389,6 @@ class _InputState extends State<_Input> {
   @override
   void didUpdateWidget(_Input old) {
     super.didUpdateWidget(old);
-    // Sync the controller to an external cell change only when the user is not
-    // typing — otherwise every keystroke would reset the cursor.
     if (!_focus.hasFocus && _c.text != _cellText) _c.text = _cellText;
   }
 
@@ -335,17 +405,15 @@ class _InputState extends State<_Input> {
   Widget build(BuildContext context) {
     final s = widget.style;
     final radius = s.radius;
-    // The node's border drives the field's border; a borderless node falls back to
-    // a subtle underline so it never reads as a bare default OutlineInputBorder.
     final border = s.border != null
         ? OutlineInputBorder(
-            borderRadius: BorderRadius.circular(_radius(radius ?? Radius.RaM)),
+            borderRadius: BorderRadius.circular(_radius(radius ?? Radius.RaM, widget.cfg)),
             borderSide: BorderSide(
                 color: _strokeColor(s.border!), width: _strokeWidth(s.border!)),
           )
         : const UnderlineInputBorder();
     return Padding(
-      padding: _pad(s),
+      padding: _pad(s, widget.cfg),
       child: TextField(
         controller: _c,
         focusNode: _focus,
@@ -356,36 +424,37 @@ class _InputState extends State<_Input> {
           focusedBorder: border,
           isDense: true,
         ),
-        onChanged: (t) => widget.step(Eval.edit(widget.rt, widget.id, t)),
+        onChanged: (t) => widget.step(DevEdited(widget.id, t), Eval.edit(widget.rt, widget.id, t)),
       ),
     );
   }
 }
 
-// --- Minimal style→render mapping. The full cssOf/token-table algebra is the
-// emission-side concern (deferred); this is the read surface that makes a styled
-// document visibly render: bg/fg paints, spacing ranks, type weight/size. ---
+// --- Minimal style→render mapping. ---
 
 Color _bgColor(Style s) => _paintColor(s.bg, const Color(0xFFFFFFFF));
-Color _fgColor(Style s) => _paintColor(s.fg, const Color(0xFF111827));
+Color _fgColor(Style s) => _paintColor(s.fg, const Color(0xFF111118));
 
 Color _paintColor(Paint? p, Color fallback) => p == null ? fallback : _paintToColor(p);
 
 Color _paintToColor(Paint p) => switch (p) {
       PInk(t: final t) => const [
-          Color(0xFF374151),
-          Color(0xFF6B7280),
-          Color(0xFF9CA3AF),
-          Color(0xFF111827),
-          Color(0xFF000000)
+          Color(0xFF575766),
+          Color(0xFF8E8E99),
+          Color(0xFF111118),
+          Color(0xFF000000),
+          Color(0xFF17171C)
         ][t.index.clamp(0, 4)],
       PPaper(t: final t) => const [
-          Color(0xFFF9FAFB),
-          Color(0xFFF3F4F6),
-          Color(0xFFE5E7EB)
+          Color(0xFFFFFFFF),
+          Color(0xFFF7F7F8),
+          Color(0xFFE5E5E8)
         ][t.index.clamp(0, 2)],
-      PBlue(t: final t) =>
-        const [Color(0xFFDBEAFE), Color(0xFF60A5FA), Color(0xFF2563EB)][t.index.clamp(0, 2)],
+      PBlue(t: final t) => const [
+          Color(0xFFE0E7FF),
+          Color(0xFF818CF8),
+          Color(0xFF5C7CFF)
+        ][t.index.clamp(0, 2)],
       PAmber(t: final t) =>
         const [Color(0xFFFEF3C7), Color(0xFFFBBF24), Color(0xFFD97706)][t.index.clamp(0, 2)],
       PGreen(t: final t) =>
@@ -395,17 +464,19 @@ Color _paintToColor(Paint p) => switch (p) {
       PRole() => const Color(0xFFFFFFFF),
     };
 
-double _gap(SpaceRank g) => switch (g) {
-      SpaceRank.micro => 4,
-      SpaceRank.inline => 6,
-      SpaceRank.within => 8,
-      SpaceRank.groupPad => 12,
-      SpaceRank.between => 20,
-      SpaceRank.sections => 32,
-      SpaceRank.page => 48,
-    };
+double _gap(SpaceRank g, [ParametricConfig cfg = const ParametricConfig()]) =>
+    (switch (g) {
+      SpaceRank.micro => 4.0,
+      SpaceRank.inline => 6.0,
+      SpaceRank.within => 8.0,
+      SpaceRank.groupPad => 12.0,
+      SpaceRank.between => 20.0,
+      SpaceRank.sections => 32.0,
+      SpaceRank.page => 48.0,
+    }) *
+    cfg.gapScale;
 
-EdgeInsets _pad(Style s) {
+EdgeInsets _pad(Style s, [ParametricConfig cfg = const ParametricConfig()]) {
   final m = switch (s.pad) {
     Measure.MsTight => 2.0,
     Measure.MsSnug => 4.0,
@@ -414,7 +485,7 @@ EdgeInsets _pad(Style s) {
     Measure.MsWide => 20.0,
     null => 4.0,
   };
-  return EdgeInsets.all(m);
+  return EdgeInsets.all(m * cfg.paddingScale);
 }
 
 FontWeight _fontWeight(Style s) => switch (s.weight) {
@@ -427,20 +498,22 @@ FontWeight _fontWeight(Style s) => switch (s.weight) {
       null => FontWeight.w400,
     };
 
-double _fontSize(Style s) => switch (s.step) {
-      TypeStep.TsM2 => 10,
-      TypeStep.TsM1 => 12,
-      TypeStep.Ts0 => 14,
-      TypeStep.Ts1 => 16,
-      TypeStep.Ts2 => 18,
-      TypeStep.Ts3 => 20,
-      TypeStep.Ts4 => 24,
-      TypeStep.Ts5 => 30,
-      TypeStep.Ts6 => 36,
-      TypeStep.Ts7 => 48,
-      TypeStep.TsMono => 13,
-      null => 14,
-    };
+double _fontSize(Style s, [ParametricConfig cfg = const ParametricConfig()]) =>
+    (switch (s.step) {
+      TypeStep.TsM2 => 10.0,
+      TypeStep.TsM1 => 12.0,
+      TypeStep.Ts0 => 14.0,
+      TypeStep.Ts1 => 16.0,
+      TypeStep.Ts2 => 18.0,
+      TypeStep.Ts3 => 20.0,
+      TypeStep.Ts4 => 24.0,
+      TypeStep.Ts5 => 30.0,
+      TypeStep.Ts6 => 36.0,
+      TypeStep.Ts7 => 48.0,
+      TypeStep.TsMono => 13.0,
+      null => 14.0,
+    }) *
+    cfg.textScale;
 
 String? _fontFamily(Style s) => switch (s.family) {
       Family.FmSans => null,
@@ -449,44 +522,39 @@ String? _fontFamily(Style s) => switch (s.family) {
       null => null,
     };
 
-  // --- Surface, type, and control refinements. These close the gap between the
-  // closed Style algebra and what actually paints: card depth (border + shadow +
-  // radius), stack padding, styled buttons, and letter-spacing. ---
-
-  /// A decorated surface for any node that declares one (bg, border, shadow, or
-  /// radius). Returns null when there's nothing to decorate, so callers keep their
-  /// flat default. The bg paint fills the box; border/shadow/radius layer on top.
-  BoxDecoration? _decoration(Style s) {
-    final radius = s.radius;
-    final border = s.border;
-    final shadow = s.shadow;
-    if (radius == null && border == null && shadow == null && s.bg == null) {
-      return null;
-    }
-    return BoxDecoration(
-      color: s.bg != null ? _paintToColor(s.bg!) : null,
-      borderRadius:
-          radius != null ? BorderRadius.circular(_radius(radius)) : null,
-      border: border != null
-          ? Border.all(color: _strokeColor(border), width: _strokeWidth(border))
-          : null,
-      boxShadow: shadow != null
-          ? [
-              BoxShadow(
-                  color: _shadowColor(shadow),
-                  blurRadius: _shadowBlur(shadow),
-                  offset: Offset(0, _shadowOffset(shadow)))
-            ]
-          : null,
-    );
+BoxDecoration? _decoration(Style s, [ParametricConfig cfg = const ParametricConfig()]) {
+  final radius = s.radius;
+  final border = s.border;
+  final shadow = s.shadow;
+  if (radius == null && border == null && shadow == null && s.bg == null) {
+    return null;
   }
+  return BoxDecoration(
+    color: s.bg != null ? _paintToColor(s.bg!) : null,
+    borderRadius:
+        radius != null ? BorderRadius.circular(_radius(radius, cfg)) : null,
+    border: border != null
+        ? Border.all(color: _strokeColor(border), width: _strokeWidth(border))
+        : null,
+    boxShadow: shadow != null
+        ? [
+            BoxShadow(
+                color: _shadowColor(shadow),
+                blurRadius: _shadowBlur(shadow),
+                offset: Offset(0, _shadowOffset(shadow)))
+          ]
+        : null,
+  );
+}
 
-  double _radius(Radius r) => switch (r) {
-        Radius.RaS => 4,
-        Radius.RaM => 8,
-        Radius.RaL => 12,
-        Radius.RaFull => 999,
-      };
+double _radius(Radius r, [ParametricConfig cfg = const ParametricConfig()]) =>
+    (switch (r) {
+      Radius.RaS => 4.0,
+      Radius.RaM => 8.0,
+      Radius.RaL => 12.0,
+      Radius.RaFull => 999.0,
+    }) *
+    cfg.radiusScale;
 
   Color _strokeColor(Stroke s) => switch (s) {
         Stroke.SkHair => const Color(0x1A000000),

@@ -28,9 +28,13 @@ class ValoricRoot extends StatelessWidget {
       _ => '',
     };
 
-    return BuilderScreen(
-      key: ValueKey(generator),
-      generator: resolveGenerator(cerebrasKey: cerebrasKey.isEmpty ? null : cerebrasKey),
+    return MaterialApp(
+      title: 'Valoric Builder',
+      debugShowCheckedModeBanner: false,
+      home: BuilderScreen(
+        key: ValueKey(generator),
+        generator: resolveGenerator(cerebrasKey: cerebrasKey.isEmpty ? null : cerebrasKey),
+      ),
     );
   }
 }

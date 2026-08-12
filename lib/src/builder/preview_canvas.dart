@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import '../ai/generator.dart';
 import '../emit/emit.dart';
+import '../eval/eval.dart';
 import '../ir/ir.dart';
 import 'app_theme.dart';
 
@@ -14,39 +15,36 @@ enum DeviceFrame { mobile, tablet, desktop }
 
 class PreviewCanvas extends StatelessWidget {
   final DeviceFrame device;
-  final ValueChanged<DeviceFrame> onDeviceChanged;
   final GenerationStatus status;
   final PApp? parsed;
   final String? refusalText;
   final ValueChanged<String>? onTry;
 
+  // Controlled-runtime seam. When supplied, the canvas renders the parent's
+  // live [rt] (so time-travel + ledger state shows through) and reports every
+  // interaction to [onStepped] instead of owning its own runtime. In
+  // uncontrolled mode (both null) the canvas drives its own Rt — what the
+  // isolated widget tests rely on.
+  final Rt? rt;
+  final StepFn? onStepped;
+
   const PreviewCanvas({
     super.key,
     required this.device,
-    required this.onDeviceChanged,
     required this.status,
     required this.parsed,
     this.refusalText,
     this.onTry,
+    this.rt,
+    this.onStepped,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
       color: BuilderTheme.panelBg,
-      child: Column(
-        children: [
-          _DeviceBar(
-            device: device,
-            onDeviceChanged: onDeviceChanged,
-          ),
-          const Divider(height: 1),
-          Expanded(
-            child: Center(
-              child: _buildStage(),
-            ),
-          ),
-        ],
+      child: Center(
+        child: _buildStage(),
       ),
     );
   }
@@ -80,7 +78,13 @@ class PreviewCanvas extends StatelessWidget {
           : _DeviceFrame(
               key: ValueKey(parsed),
               device: device,
-              child: ValoricApp(app: parsed!.app),
+              // Controlled when the parent wires rt/onStepped (live app); the
+              // widget falls back to owning its own runtime in isolation tests.
+              child: ValoricApp(
+                app: parsed!.app,
+                rt: rt,
+                onStepped: onStepped,
+              ),
             ),
     );
   }
@@ -131,77 +135,6 @@ class _LoadingStageState extends State<_LoadingStage>
           style: TextStyle(color: BuilderTheme.fgFaint, fontSize: 13),
         ),
       ],
-    );
-  }
-}
-
-class _DeviceBar extends StatelessWidget {
-  final DeviceFrame device;
-  final ValueChanged<DeviceFrame> onDeviceChanged;
-  const _DeviceBar({required this.device, required this.onDeviceChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 44,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Row(
-        children: [
-          const Text(
-            'PREVIEW',
-            style: TextStyle(
-              color: BuilderTheme.fgFaint,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 1.1,
-            ),
-          ),
-          const Spacer(),
-          for (final d in DeviceFrame.values)
-            _DeviceButton(
-              label: d.label,
-              icon: d.icon,
-              selected: d == device,
-              onTap: () => onDeviceChanged(d),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DeviceButton extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final VoidCallback onTap;
-  const _DeviceButton({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: label,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(7),
-        child: Container(
-          width: 32,
-          height: 32,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? BuilderTheme.accent.withValues(alpha: 0.15) : null,
-            borderRadius: BorderRadius.circular(7),
-          ),
-          child: Icon(icon,
-              size: 16,
-              color: selected ? BuilderTheme.accent : BuilderTheme.fgFaint),
-        ),
-      ),
     );
   }
 }
@@ -274,7 +207,7 @@ class _EmptyStage extends StatelessWidget {
             size: 44, color: BuilderTheme.fgFaint.withValues(alpha: 0.5)),
         const SizedBox(height: 14),
         const Text(
-          'Try one, or write your own.',
+          'Synthesize a Live App',
           style: TextStyle(color: BuilderTheme.fgMuted, fontSize: 15),
         ),
         const SizedBox(height: 16),
@@ -381,18 +314,4 @@ class _RefusalSurface extends StatelessWidget {
       ),
     );
   }
-}
-
-extension on DeviceFrame {
-  String get label => switch (this) {
-        DeviceFrame.mobile => 'Mobile',
-        DeviceFrame.tablet => 'Tablet',
-        DeviceFrame.desktop => 'Desktop',
-      };
-
-  IconData get icon => switch (this) {
-        DeviceFrame.mobile => Icons.smartphone_outlined,
-        DeviceFrame.tablet => Icons.tablet_mac_outlined,
-        DeviceFrame.desktop => Icons.desktop_mac_outlined,
-      };
 }
