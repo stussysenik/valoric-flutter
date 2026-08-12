@@ -15,6 +15,9 @@ void main() {
     'a landing page',
     'a todo list',
     'a settings form',
+    'a dashboard',
+    'a gallery',
+    'a tabbed app',
     'anything else — hits the default',
   ]) {
     test('mock "$prompt" emits IR that parses to a PApp', () async {

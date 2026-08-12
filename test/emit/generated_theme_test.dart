@@ -63,4 +63,21 @@ void main() {
     // After appending a row, the ghost "Drop" button renders once per row.
     expect(find.widgetWithText(InkWell, 'Drop'), findsOneWidget);
   });
+
+  testWidgets('the tabbed app switches screens via the screen router', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: ValoricApp(app: await _appFrom('an app with tabs'))));
+    await tester.pumpAndSettle();
+
+    // The `view` cell opens on "home" → the Home screen is the only body shown.
+    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.text('Stats'), findsOneWidget); // the tab button, not the screen
+    expect(find.text('Pick a section to dive in.'), findsOneWidget);
+
+    // Tapping the Stats tab sets the `view` cell to "stats" → Stats replaces Home.
+    await tester.tap(find.widgetWithText(InkWell, 'Stats'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Welcome back'), findsNothing);
+    expect(find.text('MRR'), findsOneWidget); // a stat card unique to the Stats screen
+  });
 }

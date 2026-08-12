@@ -25,6 +25,15 @@ class MockGenerator implements Generator {
   }
 
   Map<String, dynamic> _select(String text) {
+    if (text.contains('dashboard') || text.contains('analytics') || text.contains('metrics')) {
+      return _dashboard;
+    }
+    if (text.contains('gallery') || text.contains('images') || text.contains('photos')) {
+      return _gallery;
+    }
+    if (text.contains('tabs') || text.contains('router')) {
+      return _tabbedApp;
+    }
     if (text.contains('todo') || text.contains('task') || text.contains('list')) {
       return _todosApp;
     }
@@ -238,5 +247,183 @@ class MockGenerator implements Generator {
         ]),
       }),
     );
+  }
+
+  // --- A dashboard: a responsive grid of stat cards + a chart placeholder. ---
+  Map<String, dynamic> get _dashboard {
+    return _doc(
+      [],
+      [],
+      _n('app', 'stack', {
+        'dir': 'v',
+        'gap': 'between-groups',
+        'kids': _pos([
+          _n('head', 'stack', {
+            'dir': 'v',
+            'gap': 'micro',
+            'kids': _pos([
+              _n('title', 'text', {'content': 'Analytics', 'style': {'step': '5', 'weight': 'bold', 'track': 'snug'}}),
+              _n('sub', 'text', {'content': 'A snapshot of the numbers that matter.', 'style': {'fg': 'ink-soft', 'step': '0'}}),
+            ]),
+          }),
+          _n('stats', 'grid', {
+            'cols': '3',
+            'gap': 'group-pad',
+            'kids': _pos([
+              _statCard('s1', 'Active users', '12,400', '+8.2%'),
+              _statCard('s2', 'Sessions', '38,200', '+12.1%'),
+              _statCard('s3', 'Bounce rate', '32%', '−4.0%'),
+              _statCard('s4', 'Sign-ups', '940', '+18.5%'),
+              _statCard('s5', 'Revenue', '\$24.8k', '+6.7%'),
+              _statCard('s6', 'NPS', '62', '+3'),
+            ]),
+          }),
+          _n('chart-card', 'stack', {
+            'dir': 'v',
+            'gap': 'within-group',
+            'style': {'bg': 'paper-mid', 'pad': 'comfy', 'radius': 'l', 'border': {'w': 'hair'}, 'shadow': 'soft'},
+            'kids': _pos([
+              _n('chart-h', 'text', {'content': 'Traffic this month', 'style': {'weight': 'medium', 'step': '1'}}),
+              _n('chart', 'img', {'src': '', 'alt': 'Traffic this month'}),
+            ]),
+          }),
+        ]),
+      }),
+    );
+  }
+
+  /// A dashboard stat card: a big number over a label, with a small delta.
+  Map<String, dynamic> _statCard(String id, String label, String value, String delta) {
+    return _n(id, 'stack', {
+      'dir': 'v',
+      'gap': 'micro',
+      'style': {'bg': 'paper-mid', 'pad': 'comfy', 'radius': 'l', 'border': {'w': 'hair'}, 'shadow': 'soft'},
+      'kids': _pos([
+        _n('$id-v', 'text', {'content': value, 'style': {'step': '3', 'weight': 'bold'}}),
+        _n('$id-l', 'text', {'content': label, 'style': {'fg': 'ink-soft', 'step': '0'}}),
+        _n('$id-d', 'text', {'content': delta, 'style': {'step': '0', 'weight': 'medium'}}),
+      ]),
+    });
+  }
+
+  // --- A tabbed app: a `screen` router (home/stats/profile) switched by `set`. ---
+  Map<String, dynamic> get _tabbedApp {
+    return _doc(
+      [_strCell('view', 'home'), _strCell('name', 'Ada'), _strCell('email', 'ada@example.com'), _boolCell('saved', false)],
+      [],
+      _n('app', 'stack', {
+        'dir': 'v',
+        'gap': 'between-groups',
+        'kids': _pos([
+          _n('tabs', 'stack', {
+            'dir': 'h',
+            'gap': 'micro',
+            'kids': _pos([
+              _n('t-home', 'button', {'label': 'Home', 'act': {'a': 'set', 'cell': 'view', 'to': 'home'}, 'style': {'bg': 'blue-mid', 'pad': 'comfy', 'radius': 'full'}}),
+              _n('t-stats', 'button', {'label': 'Stats', 'act': {'a': 'set', 'cell': 'view', 'to': 'stats'}, 'style': {'border': {'w': 'hair'}, 'pad': 'comfy', 'radius': 'full'}}),
+              _n('t-profile', 'button', {'label': 'Profile', 'act': {'a': 'set', 'cell': 'view', 'to': 'profile'}, 'style': {'border': {'w': 'hair'}, 'pad': 'comfy', 'radius': 'full'}}),
+            ]),
+          }),
+          _n('body', 'screen', {
+            'at': 'view',
+            'kids': _pos([
+              _n('home', 'stack', {
+                'dir': 'v',
+                'gap': 'between-groups',
+                'kids': _pos([
+                  _n('home-h', 'text', {'content': 'Welcome back', 'style': {'step': '5', 'weight': 'bold', 'track': 'snug'}}),
+                  _n('home-sub', 'text', {'content': 'Pick a section to dive in.', 'style': {'fg': 'ink-soft', 'step': '0'}}),
+                  _n('quick', 'grid', {
+                    'cols': '2',
+                    'gap': 'group-pad',
+                    'kids': _pos([
+                      _n('q1', 'text', {'content': 'Recent activity', 'style': {'bg': 'paper-mid', 'pad': 'comfy', 'radius': 'l', 'border': {'w': 'hair'}}}),
+                      _n('q2', 'text', {'content': 'Saved reports', 'style': {'bg': 'paper-mid', 'pad': 'comfy', 'radius': 'l', 'border': {'w': 'hair'}}}),
+                    ]),
+                  }),
+                ]),
+              }),
+              _n('stats', 'stack', {
+                'dir': 'v',
+                'gap': 'between-groups',
+                'kids': _pos([
+                  _n('stats-h', 'text', {'content': 'Stats', 'style': {'step': '5', 'weight': 'bold', 'track': 'snug'}}),
+                  _n('stat-grid', 'grid', {
+                    'cols': '2',
+                    'gap': 'group-pad',
+                    'kids': _pos([
+                      _statCard('t1', 'MRR', '\$12k', '+9%'),
+                      _statCard('t2', 'Users', '1,024', '+12%'),
+                      _statCard('t3', 'Churn', '2.4%', '−1%'),
+                      _statCard('t4', 'LTV', '\$480', '+5%'),
+                    ]),
+                  }),
+                ]),
+              }),
+              _n('profile', 'stack', {
+                'dir': 'v',
+                'gap': 'between-groups',
+                'kids': _pos([
+                  _n('prof-h', 'text', {'content': 'Profile', 'style': {'step': '5', 'weight': 'bold', 'track': 'snug'}}),
+                  _n('prof-name', 'input', {'cell': 'name', 'placeholder': 'Name', 'style': {'pad': 'comfy', 'radius': 'm', 'border': {'w': 'hair'}}}),
+                  _n('prof-email', 'input', {'cell': 'email', 'placeholder': 'Email', 'style': {'pad': 'comfy', 'radius': 'm', 'border': {'w': 'hair'}}}),
+                  _n('prof-save', 'button', {'label': 'Save', 'act': {'a': 'toggle', 'cell': 'saved'}, 'style': {'bg': 'green-mid', 'pad': 'comfy', 'radius': 'full'}}),
+                ]),
+              }),
+            ]),
+          }),
+        ]),
+      }),
+    );
+  }
+
+  // --- A gallery: a responsive grid of image cards with captions. ---
+  Map<String, dynamic> get _gallery {
+    return _doc(
+      [],
+      [],
+      _n('app', 'stack', {
+        'dir': 'v',
+        'gap': 'between-groups',
+        'kids': _pos([
+          _n('head', 'stack', {
+            'dir': 'v',
+            'gap': 'micro',
+            'kids': _pos([
+              _n('title', 'text', {'content': 'Gallery', 'style': {'step': '5', 'weight': 'bold', 'track': 'snug'}}),
+              _n('sub', 'text', {'content': 'A grid of moments, each one a reserved frame.', 'style': {'fg': 'ink-soft', 'step': '0'}}),
+            ]),
+          }),
+          _n('grid', 'grid', {
+            'cols': '3',
+            'gap': 'group-pad',
+            'kids': _pos([
+              _imgCard('g1', 'Sunrise over the hills'),
+              _imgCard('g2', 'A quiet harbor'),
+              _imgCard('g3', 'City lights at dusk'),
+              _imgCard('g4', 'Forest canopy'),
+              _imgCard('g5', 'Desert road'),
+              _imgCard('g6', 'Snow on the pines'),
+              _imgCard('g7', 'Ocean swell'),
+              _imgCard('g8', 'Mountain lake'),
+              _imgCard('g9', 'Autumn lane'),
+            ]),
+          }),
+        ]),
+      }),
+    );
+  }
+
+  /// A gallery card: an image placeholder over a caption.
+  Map<String, dynamic> _imgCard(String id, String caption) {
+    return _n(id, 'stack', {
+      'dir': 'v',
+      'gap': 'micro',
+      'style': {'bg': 'paper-mid', 'pad': 'comfy', 'radius': 'l', 'border': {'w': 'hair'}, 'shadow': 'soft'},
+      'kids': _pos([
+        _n('$id-img', 'img', {'src': '', 'alt': caption}),
+        _n('$id-cap', 'text', {'content': caption, 'style': {'fg': 'ink-soft', 'step': '0'}}),
+      ]),
+    });
   }
 }
