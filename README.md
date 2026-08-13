@@ -1,17 +1,14 @@
 # valoric
 
-A new Flutter project.
+Valoric for Flutter — the open-source substrate where invalid software is
+unrepresentable. A closed-algebra IR kernel + exhaustive Flutter emit target.
+Apps are data; the canvas, the text, and the running app are projections of
+one artifact.
 
-## Getting Started
+## Run
 
-This project is a starting point for a Flutter application.
+```bash
+flutter run -d chrome
+```
 
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Then open the printed `http://localhost:<port>` URL.

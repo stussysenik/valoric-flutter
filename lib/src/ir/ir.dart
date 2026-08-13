@@ -1313,6 +1313,12 @@ class Ir {
 
   static String scopeId(String id, String key) => '${id}__$key';
 
+  static (String baseId, String key) unscopeId(String id) {
+    final cut = id.lastIndexOf('__');
+    if (cut < 0) return (id, '');
+    return (id.substring(0, cut), id.substring(cut + 2));
+  }
+
   static Node copyNode(Node n) =>
       Node(n.id, copyKind(n.k), style: copyStyle(n.style), role: n.role);
 

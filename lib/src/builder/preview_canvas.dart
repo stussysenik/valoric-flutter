@@ -28,6 +28,10 @@ class PreviewCanvas extends StatelessWidget {
   final Rt? rt;
   final StepFn? onStepped;
 
+  // The chrome brightness. The generated app matches it so the preview never
+  // shows a light rectangle floating in a dark surround (the discoloration).
+  final Brightness brightness;
+
   const PreviewCanvas({
     super.key,
     required this.device,
@@ -37,6 +41,7 @@ class PreviewCanvas extends StatelessWidget {
     this.onTry,
     this.rt,
     this.onStepped,
+    this.brightness = Brightness.light,
   });
 
   @override
@@ -84,6 +89,7 @@ class PreviewCanvas extends StatelessWidget {
                 app: parsed!.app,
                 rt: rt,
                 onStepped: onStepped,
+                brightness: brightness,
               ),
             ),
     );

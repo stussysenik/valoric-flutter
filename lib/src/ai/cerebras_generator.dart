@@ -19,7 +19,7 @@ class CerebrasGenerator implements Generator {
   final String baseUrl;
   final String model;
   final int maxRetries;
-  final http.Client _client;
+  final http.Client _client; // I would probably tend to forget this detail
 
   CerebrasGenerator({
     required this.apiKey,
@@ -51,7 +51,7 @@ class CerebrasGenerator implements Generator {
             'role': 'user',
             'content':
                 'That document was refused. Gate ${r.gate} at "${r.path}": ${r.msg}. '
-                    'Re-read the IR grammar rules and output a corrected document that passes both gates.',
+                'Re-read the IR grammar rules and output a corrected document that passes both gates.',
           });
       }
     }
@@ -83,7 +83,8 @@ class CerebrasGenerator implements Generator {
     if (choices == null || choices.isEmpty) {
       throw GenerationException('Cerebras returned no choices.');
     }
-    return (choices.first as Map<String, dynamic>)['message']['content'] as String;
+    return (choices.first as Map<String, dynamic>)['message']['content']
+        as String;
   }
 
   /// Pull the outermost balanced `{...}` out of whatever the model returned — it may

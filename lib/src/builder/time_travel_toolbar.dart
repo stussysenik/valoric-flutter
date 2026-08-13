@@ -36,6 +36,10 @@ class TimeTravelTopBar extends StatelessWidget {
   // its raw id; with it the strip reads as "Home / Profile" not "home-1 / prof-2".
   final Map<String, String>? viewLabels;
 
+  // The command palette — the "pull out what you need" jump surface. When passed,
+  // a search glyph sits at the start of the bar; Ctrl/Cmd+K triggers the same.
+  final VoidCallback? onOpenPalette;
+
   const TimeTravelTopBar({
     super.key,
     required this.status,
@@ -54,6 +58,7 @@ class TimeTravelTopBar extends StatelessWidget {
     this.currentView,
     this.onTeleport,
     this.viewLabels,
+    this.onOpenPalette,
   });
 
   @override
@@ -114,7 +119,57 @@ class TimeTravelTopBar extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 24),
+          const SizedBox(width: 16),
+
+          // COMMAND PALETTE — the "pull out what you need" jump surface. A search
+          // glyph that opens the palette; Ctrl/Cmd+K triggers the same callback.
+          if (onOpenPalette != null) ...[
+            Tooltip(
+              message: 'Command palette (⌘K)',
+              child: InkWell(
+                onTap: onOpenPalette,
+                borderRadius: BorderRadius.circular(BuilderTheme.radiusControl),
+                child: Container(
+                  height: 26,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  decoration: BoxDecoration(
+                    color: BuilderTheme.panelRaisedOf(context),
+                    borderRadius:
+                        BorderRadius.circular(BuilderTheme.radiusControl),
+                    border: Border.all(color: BuilderTheme.borderOf(context)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.search,
+                          size: 14, color: BuilderTheme.fgFaintOf(context)),
+                      const SizedBox(width: 6),
+                      Text('Jump to…',
+                          style: TextStyle(
+                              color: BuilderTheme.fgFaintOf(context),
+                              fontSize: 12)),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 4, vertical: 1),
+                        decoration: BoxDecoration(
+                          color: BuilderTheme.fgFaintOf(context)
+                              .withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                        child: Text('⌘K',
+                            style: TextStyle(
+                                color: BuilderTheme.fgFaintOf(context),
+                                fontSize: 10,
+                                fontFamily: 'monospace')),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 16),
+          ],
 
           // TIMELINE SCRUBBER — the visual ledger. Every step is a notch; the
           // current one is filled. Tap any notch to jump there (outcome-based

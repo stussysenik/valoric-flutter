@@ -38,7 +38,7 @@ void main() {
     binding.platformDispatcher.views.first.resetDevicePixelRatio;
   });
 
-  testWidgets('prompt → Generate renders the live preview (mock)', (tester) async {
+  testWidgets('prompt → Run renders the live preview (mock)', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(body: BuilderScreen(generator: MockGenerator())),
@@ -46,17 +46,18 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Enter a prompt and tap Generate.
+    // Enter a prompt in the console and tap Run.
     await tester.enterText(find.byType(TextField), 'a landing page');
-    await tester.ensureVisible(find.text('Generate'));
-    await tester.tap(find.text('Generate'));
+    await tester.ensureVisible(find.text('Run'));
+    await tester.tap(find.text('Run'));
 
     // The mock returns synchronously-ish; settle the async generate + rebuild.
     await tester.pump(); // start generating
     await tester.pumpAndSettle();
 
-    // Status flipped to "Passed both gates" in both top bar and inspector, and preview mounted a real app.
-    expect(find.text('Passed both gates'), findsNWidgets(2));
+    // Status flipped to "Passed both gates" in the top bar, and the preview
+    // (default center tab) mounted a real app.
+    expect(find.text('Passed both gates'), findsOneWidget);
     expect(find.text('No document yet.'), findsNothing);
   });
 
@@ -82,7 +83,7 @@ void main() {
     // and the preview rendered.
     final rail = tester.widget<TextField>(find.byType(TextField));
     expect(rail.controller!.text, 'an analytics dashboard');
-    expect(find.text('Passed both gates'), findsNWidgets(2));
+    expect(find.text('Passed both gates'), findsOneWidget);
   });
 
   testWidgets('a refused document surfaces the refusal, not a blank', (tester) async {
@@ -94,16 +95,15 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'anything');
-    await tester.ensureVisible(find.text('Generate'));
-    await tester.tap(find.text('Generate'));
+    await tester.ensureVisible(find.text('Run'));
+    await tester.tap(find.text('Run'));
     await tester.pump();
     await tester.pumpAndSettle();
 
-    // The refusal surfaces in two honest places: the inspector status row and
-    // the canonical top-bar status indicator — both read "Refused", so two
-    // matches is correct, not duplication. The refusal view also shows the
-    // gate/path/msg, and the JSON view still shows the raw document.
-    expect(find.text('Refused'), findsNWidgets(2));
+    // The refusal surfaces in two honest places: the top-bar status indicator
+    // reads "Refused", and the preview's refusal view shows the gate/path/msg
+    // banner ("Generation refused"). The JSON view still shows the raw document.
+    expect(find.text('Refused'), findsOneWidget);
     expect(find.textContaining('Generation refused'), findsOneWidget);
   });
 }

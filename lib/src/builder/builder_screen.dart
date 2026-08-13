@@ -16,10 +16,13 @@ import '../eval/history.dart';
 import '../ir/ir.dart';
 import '../ir/parse.dart';
 import 'app_theme.dart';
-import 'inspector_panel.dart';
 import 'preview_canvas.dart';
-import 'prompt_panel.dart';
 import 'time_travel_toolbar.dart';
+import 'ide/command_palette.dart';
+import 'ide/file_tree.dart';
+import 'ide/graph_canvas.dart';
+import 'ide/ide_panels.dart';
+import 'ide/properties_panel.dart';
 
 class BuilderScreen extends StatefulWidget {
   final Generator generator;
@@ -47,6 +50,18 @@ class _BuilderScreenState extends State<BuilderScreen> {
   // Light theme is the default surface; the toggle flips to dark.
   bool _isDark = false;
 
+  // --- IDE surface state -----------------------------------------------------
+  // Selection is owned here and projected to all three surfaces (graph canvas,
+  // file tree, properties inspector) so they cannot drift.
+  String? _selectedNodeId;
+  BottomTab _bottomTab = BottomTab.console;
+  final List<String> _consoleLog = [];
+
+  // The center is split into two projections of the same kernel: the live
+  // generated app (Preview, the default — what the user came here to see) and
+  // the architecture node graph (Graph) — the new IDE map. A tab strip switches.
+  bool _showGraph = false;
+
   @override
   void dispose() {
     _promptController.dispose();
@@ -60,6 +75,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
     setState(() {
       _status = GenerationStatus.generating;
       _refusalText = null;
+      _consoleLog.add('› $text');
     });
     if (_history.isEmpty || _history.first != text) {
       _history.insert(0, text);
@@ -82,6 +98,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
               initialRt,
               event: DevGenerated(text),
             );
+            _consoleLog.add('✓ parsed — ${_routerViews.length} routes');
           });
         case PRefusal(refusal: final r):
           setState(() {
@@ -89,6 +106,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
             _rawJson = generated.json;
             _parsed = null;
             _refusalText = 'Gate ${r.gate} at "${r.path}": ${r.msg}';
+            _consoleLog.add('✗ gate ${r.gate} refused at "${r.path}"');
           });
       }
     } catch (e) {
@@ -96,17 +114,12 @@ class _BuilderScreenState extends State<BuilderScreen> {
       setState(() {
         _status = GenerationStatus.error;
         _refusalText = e.toString();
+        _consoleLog.add('error: $e');
       });
     }
   }
 
-  void _pickHistory(String prompt) {
-    _promptController.text = prompt;
-    _promptController.selection =
-        TextSelection.collapsed(offset: prompt.length);
-  }
-
-  /// An example prompt was tapped in the empty state: drop it into the rail and
+  /// An example prompt was tapped in the empty state: drop it into the console and
   /// run it, exactly as if the user had typed it and hit Generate.
   void _tryExample(String prompt) {
     _promptController.text = prompt;
@@ -258,6 +271,26 @@ class _BuilderScreenState extends State<BuilderScreen> {
     return found;
   }
 
+  // --- Command palette: pull out what you need ------------------------------
+
+  /// Opens the palette, the single search-and-jump surface over every node, file,
+  /// route, and ledger step. Bound to Ctrl/Cmd+K and the top-bar glyph.
+  void _openPalette() {
+    final targets = buildTargets(
+      parsed: _parsed,
+      rt: _rtHistory?.current,
+      history: _rtHistory,
+      onSelectNode: (id) => setState(() => _selectedNodeId = id),
+      onTeleport: _teleport,
+      onJumpHistory: _jumpHistory,
+    );
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.45),
+      builder: (_) => CommandPalette(targets: targets),
+    );
+  }
+
   /// The `at` cell id of the router that owns [viewId] — the cell `_teleport`
   /// rewrites to jump to that screen.
   String? _routerAtCell(String viewId) {
@@ -294,8 +327,24 @@ class _BuilderScreenState extends State<BuilderScreen> {
   Widget build(BuildContext context) {
     return Theme(
       data: _isDark ? BuilderTheme.dark : BuilderTheme.light,
-      child: Scaffold(
-        body: Column(
+      child: Shortcuts(
+        shortcuts: <ShortcutActivator, Intent>{
+          SingleActivator(LogicalKeyboardKey.keyK, meta: true): const _OpenPaletteIntent(),
+          SingleActivator(LogicalKeyboardKey.keyK, control: true): const _OpenPaletteIntent(),
+        },
+        child: Actions(
+          actions: <Type, Action<Intent>>{
+            _OpenPaletteIntent: CallbackAction<_OpenPaletteIntent>(
+              onInvoke: (_) {
+                _openPalette();
+                return null;
+              },
+            ),
+          },
+          child: Focus(
+            autofocus: true,
+            child: Scaffold(
+              body: Column(
           children: [
             TimeTravelTopBar(
               status: _status,
@@ -312,50 +361,145 @@ class _BuilderScreenState extends State<BuilderScreen> {
               currentView: _currentView,
               onTeleport: _teleport,
               viewLabels: _viewLabels,
+              onOpenPalette: _openPalette,
             ),
             const Divider(height: 1),
             Expanded(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(
-                    width: 320,
-                    child: PromptPanel(
-                      controller: _promptController,
-                      status: _status,
-                      history: _history,
-                      onChanged: (_) => setState(() {}),
-                      onGenerate: _generate,
-                      onPickHistory: _pickHistory,
-                    ),
+                  FileTree(
+                    selectedNodeId: _selectedNodeId,
+                    onSelectNode: (id) => setState(() => _selectedNodeId = id),
                   ),
                   const VerticalDivider(width: 1),
                   Expanded(
-                    flex: 3,
-                    child: PreviewCanvas(
-                      device: _device,
-                      status: _status,
-                      parsed: _parsed,
-                      refusalText: _refusalText,
-                      onTry: _tryExample,
-                      rt: _rtHistory?.current,
-                      onStepped: _record,
+                    child: Column(
+                      children: [
+                        _CenterTabStrip(
+                          showGraph: _showGraph,
+                          onToggle: (g) => setState(() => _showGraph = g),
+                        ),
+                        Expanded(
+                          child: _showGraph
+                              ? GraphCanvas(
+                                  selectedId: _selectedNodeId,
+                                  onSelectNode: (id) =>
+                                      setState(() => _selectedNodeId = id),
+                                )
+                              : PreviewCanvas(
+                                  device: _device,
+                                  status: _status,
+                                  parsed: _parsed,
+                                  refusalText: _refusalText,
+                                  onTry: _tryExample,
+                                  rt: _rtHistory?.current,
+                                  onStepped: _record,
+                                  brightness: _isDark
+                                      ? Brightness.dark
+                                      : Brightness.light,
+                                ),
+                        ),
+                        const Divider(height: 1),
+                        BottomPanel(
+                          tab: _bottomTab,
+                          onTabChanged: (t) => setState(() => _bottomTab = t),
+                          refusalText: _refusalText,
+                          history: _rtHistory,
+                          onJumpHistory: _jumpHistory,
+                          promptController: _promptController,
+                          onGenerate: _generate,
+                          consoleLog: _consoleLog,
+                          status: _status,
+                        ),
+                      ],
                     ),
                   ),
                   const VerticalDivider(width: 1),
-                  SizedBox(
-                    width: 300,
-                    child: InspectorPanel(
-                      rawJson: _rawJson,
-                      status: _status,
-                      refusalText: _refusalText,
-                      parsed: _parsed,
-                    ),
-                  ),
+                  PropertiesPanel(selectedNodeId: _selectedNodeId),
                 ],
               ),
             ),
+            const Divider(height: 1),
+            StatusBar(
+              selectedNodeId: _selectedNodeId,
+              evalCount: _rtHistory?.current.cells.length ?? 0,
+            ),
           ],
+        ),
+      ),
+      ),
+      ),
+      ),
+    );
+  }
+}
+
+class _OpenPaletteIntent extends Intent {
+  const _OpenPaletteIntent();
+}
+
+/// The center's two-way tab strip: the live app (Preview, default) vs. the
+/// architecture node graph (Graph). A segmented control so the switch is one tap
+/// and the active choice is unmistakable.
+class _CenterTabStrip extends StatelessWidget {
+  final bool showGraph;
+  final ValueChanged<bool> onToggle;
+  const _CenterTabStrip({required this.showGraph, required this.onToggle});
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = BuilderTheme.fgOf(context);
+    final fgMuted = BuilderTheme.fgFaintOf(context);
+    final accent = BuilderTheme.accent;
+    final border = BuilderTheme.borderOf(context);
+    return Container(
+      height: 30,
+      decoration: BoxDecoration(
+        color: BuilderTheme.panelBgOf(context),
+        border: Border(bottom: BorderSide(color: border)),
+      ),
+      child: Row(
+        children: [
+          _chip('Preview', Icons.play_circle_outlined, !showGraph, fg, fgMuted, accent,
+              border, () => onToggle(false)),
+          _chip('Graph', Icons.hub_outlined, showGraph, fg, fgMuted, accent,
+              border, () => onToggle(true)),
+        ],
+      ),
+    );
+  }
+
+  Widget _chip(String label, IconData icon, bool active, Color fg,
+      Color fgMuted, Color accent, Color border, VoidCallback onTap) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 8),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(5),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: active ? accent.withValues(alpha: 0.12) : Colors.transparent,
+              borderRadius: BorderRadius.circular(5),
+              border: Border.all(
+                  color: active ? accent.withValues(alpha: 0.5) : border),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 13, color: active ? accent : fgMuted),
+                const SizedBox(width: 5),
+                Text(label,
+                    style: TextStyle(
+                        color: active ? accent : fgMuted,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600)),
+              ],
+            ),
+          ),
         ),
       ),
     );

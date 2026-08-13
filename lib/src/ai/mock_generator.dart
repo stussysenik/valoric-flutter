@@ -169,7 +169,7 @@ class MockGenerator implements Generator {
             'dir': 'v',
             'gap': 'micro',
             'kids': _pos([
-              _n('heading', 'text', {'content': 'Reading list', 'style': {'step': '5', 'weight': 'bold', 'track': 'snug'}}),
+              _n('heading', 'text', {'content': 'Reading list', 'style': {'step': '6', 'weight': 'bold', 'track': 'snug'}}),
               _n('sub', 'text', {'content': 'Two shelves, live counts, favorites.', 'style': {'fg': 'ink-soft', 'step': '0'}}),
             ]),
           }),
@@ -323,7 +323,7 @@ class MockGenerator implements Generator {
             'kids': _pos([
               _n('heading', 'text', {
                 'content': 'Kanban',
-                'style': {'step': '5', 'weight': 'bold', 'track': 'snug'},
+                'style': {'step': '6', 'weight': 'bold', 'track': 'snug'},
               }),
               _n('sub', 'text', {
                 'content': 'Three columns, live counts.',
@@ -492,7 +492,7 @@ class MockGenerator implements Generator {
             'kids': _pos([
               _n('heading', 'text', {
                 'content': 'Ranked',
-                'style': {'step': '5', 'weight': 'bold', 'track': 'snug'},
+                'style': {'step': '6', 'weight': 'bold', 'track': 'snug'},
               }),
               _n('sub', 'text', {
                 'content': 'Reorder by moving before a sibling.',
@@ -767,7 +767,7 @@ class MockGenerator implements Generator {
         'dir': 'v',
         'gap': 'between-groups',
         'kids': _pos([
-          _n('title', 'text', {'content': 'Todos', 'style': {'step': '5', 'weight': 'bold', 'track': 'snug'}}),
+          _n('title', 'text', {'content': 'Todos', 'style': {'step': '6', 'weight': 'bold', 'track': 'snug'}}),
           _n('new', 'input', {'cell': 'draft', 'placeholder': 'What needs doing?', 'style': {'pad': 'comfy', 'radius': 'm', 'border': {'w': 'hair'}}}),
           _n('add', 'button', {
             'label': 'Add',
@@ -826,7 +826,7 @@ class MockGenerator implements Generator {
             'dir': 'v',
             'gap': 'micro',
             'kids': _pos([
-              _n('title', 'text', {'content': 'Which feature should we build next?', 'style': {'step': '5', 'weight': 'bold', 'track': 'snug'}}),
+              _n('title', 'text', {'content': 'Which feature should we build next?', 'style': {'step': '6', 'weight': 'bold', 'track': 'snug'}}),
               _n('sub', 'text', {'content': 'Tap to vote. Counts update live.', 'style': {'fg': 'ink-soft', 'step': '0'}}),
             ]),
           }),
@@ -866,7 +866,7 @@ class MockGenerator implements Generator {
         'gap': 'between-groups',
         'style': {'pad': 'comfy'},
         'kids': _pos([
-          _n('h', 'text', {'content': 'Profile', 'style': {'step': '5', 'weight': 'bold', 'track': 'snug'}}),
+          _n('h', 'text', {'content': 'Profile', 'style': {'step': '6', 'weight': 'bold', 'track': 'snug'}}),
           _n('name-in', 'input', {'cell': 'name', 'placeholder': 'Name', 'style': {'pad': 'comfy', 'radius': 'm', 'border': {'w': 'hair'}}}),
           _n('email-in', 'input', {'cell': 'email', 'placeholder': 'Email', 'style': {'pad': 'comfy', 'radius': 'm', 'border': {'w': 'hair'}}}),
           _n('dark-row', 'stack', {
@@ -906,7 +906,7 @@ class MockGenerator implements Generator {
             'dir': 'v',
             'gap': 'micro',
             'kids': _pos([
-              _n('title', 'text', {'content': 'Analytics', 'style': {'step': '5', 'weight': 'bold', 'track': 'snug'}}),
+              _n('title', 'text', {'content': 'Analytics', 'style': {'step': '6', 'weight': 'bold', 'track': 'snug'}}),
               _n('sub', 'text', {'content': 'A snapshot of the numbers that matter.', 'style': {'fg': 'ink-soft', 'step': '0'}}),
             ]),
           }),
@@ -975,7 +975,7 @@ class MockGenerator implements Generator {
                 'dir': 'v',
                 'gap': 'between-groups',
                 'kids': _pos([
-                  _n('home-h', 'text', {'content': 'Welcome back', 'style': {'step': '5', 'weight': 'bold', 'track': 'snug'}}),
+                  _n('home-h', 'text', {'content': 'Welcome back', 'style': {'step': '6', 'weight': 'bold', 'track': 'snug'}}),
                   _n('home-sub', 'text', {'content': 'Pick a section to dive in.', 'style': {'fg': 'ink-soft', 'step': '0'}}),
                   _n('quick', 'grid', {
                     'cols': '2',
@@ -991,7 +991,7 @@ class MockGenerator implements Generator {
                 'dir': 'v',
                 'gap': 'between-groups',
                 'kids': _pos([
-                  _n('stats-h', 'text', {'content': 'Stats', 'style': {'step': '5', 'weight': 'bold', 'track': 'snug'}}),
+                  _n('stats-h', 'text', {'content': 'Stats', 'style': {'step': '6', 'weight': 'bold', 'track': 'snug'}}),
                   _n('stat-grid', 'grid', {
                     'cols': '2',
                     'gap': 'group-pad',
@@ -1008,7 +1008,7 @@ class MockGenerator implements Generator {
                 'dir': 'v',
                 'gap': 'between-groups',
                 'kids': _pos([
-                  _n('prof-h', 'text', {'content': 'Profile', 'style': {'step': '5', 'weight': 'bold', 'track': 'snug'}}),
+                  _n('prof-h', 'text', {'content': 'Profile', 'style': {'step': '6', 'weight': 'bold', 'track': 'snug'}}),
                   _n('prof-name', 'input', {'cell': 'name', 'placeholder': 'Name', 'style': {'pad': 'comfy', 'radius': 'm', 'border': {'w': 'hair'}}}),
                   _n('prof-email', 'input', {'cell': 'email', 'placeholder': 'Email', 'style': {'pad': 'comfy', 'radius': 'm', 'border': {'w': 'hair'}}}),
                   _n('prof-save', 'button', {'label': 'Save', 'act': {'a': 'toggle', 'cell': 'saved'}, 'style': {'bg': 'green-mid', 'pad': 'comfy', 'radius': 'full'}}),
@@ -1034,7 +1034,7 @@ class MockGenerator implements Generator {
             'dir': 'v',
             'gap': 'micro',
             'kids': _pos([
-              _n('title', 'text', {'content': 'Gallery', 'style': {'step': '5', 'weight': 'bold', 'track': 'snug'}}),
+              _n('title', 'text', {'content': 'Gallery', 'style': {'step': '6', 'weight': 'bold', 'track': 'snug'}}),
               _n('sub', 'text', {'content': 'A grid of moments, each one a reserved frame.', 'style': {'fg': 'ink-soft', 'step': '0'}}),
             ]),
           }),

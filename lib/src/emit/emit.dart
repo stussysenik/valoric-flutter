@@ -42,6 +42,22 @@ class GeneratedAppTheme {
         ),
         scaffoldBackgroundColor: const Color(0xFFFFFFFF), // paper-soft (bg)
       );
+
+  // The dark twin of [light] — same electric accent, dark surfaces. The
+  // generated app switches between the two so it never shows a white rectangle
+  // floating in a dark chrome (the light/dark discoloration).
+  ThemeData get dark => ThemeData(
+        useMaterial3: true,
+        brightness: Brightness.dark,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: _accent,
+          brightness: Brightness.dark,
+        ),
+        scaffoldBackgroundColor: const Color(0xFF0E0E10),
+      );
+
+  ThemeData theme(Brightness b) =>
+      b == Brightness.dark ? dark : light;
 }
 
 /// Root widget: holds the live runtime and re-folds + re-renders on every step.
@@ -62,7 +78,18 @@ class ValoricApp extends StatefulWidget {
   /// Ignored in uncontrolled mode.
   final StepFn? onStepped;
 
-  const ValoricApp({super.key, required this.app, this.rt, this.onStepped});
+  /// Which theme the rendered app uses. Defaults to light (the isolated widget
+  /// tests rely on an uncontrolled, light-defaulting app); the builder passes
+  /// the current chrome brightness so the preview never discolors against it.
+  final Brightness brightness;
+
+  const ValoricApp({
+    super.key,
+    required this.app,
+    this.rt,
+    this.onStepped,
+    this.brightness = Brightness.light,
+  });
 
   @override
   State<ValoricApp> createState() => _ValoricAppState();
@@ -107,7 +134,7 @@ class _ValoricAppState extends State<ValoricApp> {
     return Directionality(
       textDirection: TextDirection.ltr,
       child: Theme(
-        data: const GeneratedAppTheme().light,
+        data: const GeneratedAppTheme().theme(widget.brightness),
         child: Scaffold(
           backgroundColor: _bgColor(doc.root.style),
           body: SafeArea(
