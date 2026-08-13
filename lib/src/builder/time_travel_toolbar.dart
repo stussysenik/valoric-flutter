@@ -422,6 +422,12 @@ class _DesignModeToggle extends StatelessWidget {
             isSelected: mode == DesignMode.token,
             onTap: () => onModeChanged(DesignMode.token),
           ),
+          _ModeSegment(
+            label: 'Carbon',
+            icon: Icons.grid_on_outlined,
+            isSelected: mode == DesignMode.carbon,
+            onTap: () => onModeChanged(DesignMode.carbon),
+          ),
         ],
       ),
     );

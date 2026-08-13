@@ -15,6 +15,7 @@ import '../eval/eval.dart';
 import '../eval/history.dart';
 import '../ir/ir.dart';
 import '../ir/parse.dart';
+import '../design/design_system.dart';
 import 'app_theme.dart';
 import 'preview_canvas.dart';
 import 'time_travel_toolbar.dart';
@@ -61,6 +62,10 @@ class _BuilderScreenState extends State<BuilderScreen> {
   // generated app (Preview, the default — what the user came here to see) and
   // the architecture node graph (Graph) — the new IDE map. A tab strip switches.
   bool _showGraph = false;
+
+  // The active design philosophy for the whole IDE surface. Provided to the tree
+  // through DesignModeScope so the chrome + wizard restyle live on toggle.
+  DesignMode _designMode = DesignMode.carbon;
 
   @override
   void dispose() {
@@ -327,7 +332,12 @@ class _BuilderScreenState extends State<BuilderScreen> {
   Widget build(BuildContext context) {
     return Theme(
       data: _isDark ? BuilderTheme.dark : BuilderTheme.light,
-      child: Shortcuts(
+      child: DesignModeScope(
+        mode: _designMode,
+        brightness:
+            _isDark ? Brightness.dark : Brightness.light,
+        onModeChanged: (m) => setState(() => _designMode = m),
+        child: Shortcuts(
         shortcuts: <ShortcutActivator, Intent>{
           SingleActivator(LogicalKeyboardKey.keyK, meta: true): const _OpenPaletteIntent(),
           SingleActivator(LogicalKeyboardKey.keyK, control: true): const _OpenPaletteIntent(),
@@ -349,6 +359,8 @@ class _BuilderScreenState extends State<BuilderScreen> {
             TimeTravelTopBar(
               status: _status,
               isDark: _isDark,
+              designMode: _designMode,
+              onDesignModeChanged: (m) => setState(() => _designMode = m),
               onToggleTheme: () => setState(() => _isDark = !_isDark),
               device: _device,
               onDeviceChanged: (d) => setState(() => _device = d),
@@ -427,6 +439,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
             ),
           ],
         ),
+      ),
       ),
       ),
       ),

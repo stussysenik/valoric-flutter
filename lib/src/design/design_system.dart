@@ -20,13 +20,14 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../builder/app_theme.dart';
+import 'carbon_design_system.dart';
 import 'minimal_design_system.dart';
 import 'native_design_system.dart';
 import 'token_design_system.dart';
 
 /// The three design philosophies the builder can render in. Toggled live from the
 /// top bar; each is a complete, separable design system.
-enum DesignMode { native, minimal, token }
+enum DesignMode { native, minimal, token, carbon }
 
 /// The design tokens the builders consume. Resolved against [brightness] so a single
 /// struct carries both the light and dark values an implementation needs. Mirrors the
@@ -164,6 +165,7 @@ class DesignModeScope extends InheritedWidget {
       DesignMode.native => NativeDesignSystem(tokens),
       DesignMode.minimal => MinimalDesignSystem(tokens),
       DesignMode.token => TokenDesignSystem(tokens),
+      DesignMode.carbon => CarbonDesignSystem(tokens),
     };
   }
 
