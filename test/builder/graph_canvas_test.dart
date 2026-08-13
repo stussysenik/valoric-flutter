@@ -1,0 +1,74 @@
+// The architecture node graph's diagramming aids: the grid + rulers default on,
+// and the floating canvas controls toggle each one. A toggle flip is observed by
+// the icon color changing — active (accent) ↔ inactive (muted) — which only
+// happens when the painter's view flag flips and the tree repaints. Also proves
+// the canvas survives a drag (the same pan transform the grid + rulers project
+// through) without throwing during paint.
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:valoric/src/builder/ide/graph_canvas.dart';
+
+Color _iconColor(WidgetTester tester, IconData icon) =>
+    (tester.widget<Icon>(find.byIcon(icon))).color!;
+
+void main() {
+  testWidgets('grid + rulers default on; toggles flip active state', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: GraphCanvas(onSelectNode: _noop)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final grid = Icons.grid_on_outlined;
+    final ruler = Icons.straighten_outlined;
+    expect(find.byIcon(grid), findsOneWidget);
+    expect(find.byIcon(ruler), findsOneWidget);
+
+    final gridOn = _iconColor(tester, grid);
+    final rulerOn = _iconColor(tester, ruler);
+
+    // Toggle grid off → its icon color changes; ruler untouched.
+    await tester.tap(find.byIcon(grid));
+    await tester.pumpAndSettle();
+    expect(_iconColor(tester, grid), isNot(equals(gridOn)));
+    expect(_iconColor(tester, ruler), equals(rulerOn));
+
+    // Toggle ruler off → its icon color changes.
+    await tester.tap(find.byIcon(ruler));
+    await tester.pumpAndSettle();
+    expect(_iconColor(tester, ruler), isNot(equals(rulerOn)));
+
+    // Both back on → original colors return.
+    await tester.tap(find.byIcon(grid));
+    await tester.tap(find.byIcon(ruler));
+    await tester.pumpAndSettle();
+    expect(_iconColor(tester, grid), equals(gridOn));
+    expect(_iconColor(tester, ruler), equals(rulerOn));
+  });
+
+  testWidgets('canvas survives a pan gesture without throwing', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: GraphCanvas(onSelectNode: _noop)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final center = tester.getCenter(find.byType(GraphCanvas));
+    await tester.timedDragFrom(
+      center,
+      const Offset(0, -40),
+      const Duration(milliseconds: 100),
+    );
+    await tester.pumpAndSettle();
+
+    // No exception + the surface still mounts.
+    expect(find.byType(GraphCanvas), findsOneWidget);
+  });
+}
+
+void _noop(String? _) {}

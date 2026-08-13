@@ -25,6 +25,14 @@ const double kPadX = 48;
 const double kPadTop = 64;
 const double kPadBottom = 48;
 
+// Infinite-canvas diagramming aids. The grid is a world-space dot field that
+// pans/zooms with the surface; the rulers are screen-fixed graduated strips
+// along the top + left edges showing world coordinates. Together they turn the
+// node graph from a doodle into a real design surface (Figma/Origami feel).
+const double kGridSpacing = 40.0;
+const double kRulerThickness = 24.0;
+const double kRulerLabelEvery = 5; // label a tick every N grid lines (200px)
+
 /// Pan/zoom + selection state for the canvas. Held by the parent so the
 /// inspector can read the selection; the offsets are per-node drag deltas.
 class GraphViewState {
@@ -32,12 +40,16 @@ class GraphViewState {
   final Offset pan;
   final String? selectedId;
   final Map<String, Offset> nodeOffsets;
+  final bool showGrid;
+  final bool showRulers;
 
   const GraphViewState({
     this.scale = 1.0,
     this.pan = Offset.zero,
     this.selectedId,
     this.nodeOffsets = const {},
+    this.showGrid = true,
+    this.showRulers = true,
   });
 
   GraphViewState copyWith({
@@ -46,13 +58,16 @@ class GraphViewState {
     String? selectedId,
     bool clearSelection = false,
     Map<String, Offset>? nodeOffsets,
-  }) =>
-      GraphViewState(
-        scale: scale ?? this.scale,
-        pan: pan ?? this.pan,
-        selectedId: clearSelection ? null : (selectedId ?? this.selectedId),
-        nodeOffsets: nodeOffsets ?? this.nodeOffsets,
-      );
+    bool? showGrid,
+    bool? showRulers,
+  }) => GraphViewState(
+    scale: scale ?? this.scale,
+    pan: pan ?? this.pan,
+    selectedId: clearSelection ? null : (selectedId ?? this.selectedId),
+    nodeOffsets: nodeOffsets ?? this.nodeOffsets,
+    showGrid: showGrid ?? this.showGrid,
+    showRulers: showRulers ?? this.showRulers,
+  );
 }
 
 class GraphCanvas extends StatefulWidget {
@@ -62,11 +77,7 @@ class GraphCanvas extends StatefulWidget {
   /// changes the canvas adopts it, so the three projections stay in lockstep.
   final String? selectedId;
 
-  const GraphCanvas({
-    super.key,
-    required this.onSelectNode,
-    this.selectedId,
-  });
+  const GraphCanvas({super.key, required this.onSelectNode, this.selectedId});
 
   @override
   State<GraphCanvas> createState() => _GraphCanvasState();
@@ -128,7 +139,9 @@ class _GraphCanvasState extends State<GraphCanvas> {
     final hit = _hitNode(local);
     _dragId = hit?.id;
     _dragStartLocal = local;
-    _dragStartNode = hit == null ? Offset.zero : _view.nodeOffsets[hit.id] ?? Offset.zero;
+    _dragStartNode = hit == null
+        ? Offset.zero
+        : _view.nodeOffsets[hit.id] ?? Offset.zero;
   }
 
   void _onScaleUpdate(ScaleUpdateDetails d) {
@@ -171,29 +184,132 @@ class _GraphCanvasState extends State<GraphCanvas> {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onScaleStart: _onScaleStart,
-      onScaleUpdate: _onScaleUpdate,
-      onScaleEnd: _onScaleEnd,
-      onDoubleTap: _onDoubleTap,
-      child: Container(
-        color: BuilderTheme.bgDeepOf(context),
-        child: ClipRect(
-          child: CustomPaint(
-            painter: _GraphPainter(
-              graph: _graph,
-              view: _view,
-              nodeCenter: _nodeCenter,
-              nodeRect: _nodeRect,
-              bgDeep: BuilderTheme.bgDeepOf(context),
-              border: BuilderTheme.borderOf(context),
-              fg: BuilderTheme.fgOf(context),
-              fgMuted: BuilderTheme.fgMutedOf(context),
-              fgFaint: BuilderTheme.fgFaintOf(context),
-              accent: BuilderTheme.accent,
+    // The Stack is outermost and the GestureDetector wraps *only* the canvas.
+    // The controls are a sibling overlay on top — never a child of the scale
+    // recognizer — so their taps never compete with canvas pan/zoom in the
+    // gesture arena (a child InkWell's tap would otherwise lose to the parent
+    // scale recognizer and the toggles would be dead).
+    return Stack(
+      children: [
+        GestureDetector(
+          onScaleStart: _onScaleStart,
+          onScaleUpdate: _onScaleUpdate,
+          onScaleEnd: _onScaleEnd,
+          onDoubleTap: _onDoubleTap,
+          child: Container(
+            color: BuilderTheme.bgDeepOf(context),
+            child: ClipRect(
+              child: CustomPaint(
+                painter: _GraphPainter(
+                  graph: _graph,
+                  view: _view,
+                  nodeCenter: _nodeCenter,
+                  nodeRect: _nodeRect,
+                  bgDeep: BuilderTheme.bgDeepOf(context),
+                  border: BuilderTheme.borderOf(context),
+                  fg: BuilderTheme.fgOf(context),
+                  fgMuted: BuilderTheme.fgMutedOf(context),
+                  fgFaint: BuilderTheme.fgFaintOf(context),
+                  accent: BuilderTheme.accent,
+                ),
+                size: Size.infinite,
+              ),
             ),
-            size: Size.infinite,
           ),
+        ),
+        _CanvasControls(
+          view: _view,
+          onToggleGrid: () =>
+              setState(() => _view = _view.copyWith(showGrid: !_view.showGrid)),
+          onToggleRulers: () => setState(
+            () => _view = _view.copyWith(showRulers: !_view.showRulers),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The floating chrome toggle for the diagramming aids — bottom-right, out of
+/// the way of the graph. Opt-in: the grid + rulers default on, these let a user
+/// who wants a clean look switch them off.
+class _CanvasControls extends StatelessWidget {
+  final GraphViewState view;
+  final VoidCallback onToggleGrid;
+  final VoidCallback onToggleRulers;
+
+  const _CanvasControls({
+    required this.view,
+    required this.onToggleGrid,
+    required this.onToggleRulers,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final border = BuilderTheme.borderOf(context);
+    final raised = BuilderTheme.panelRaisedOf(context);
+    final fgMuted = BuilderTheme.fgMutedOf(context);
+    final accent = BuilderTheme.accent;
+
+    return Positioned(
+      right: 12,
+      bottom: 12,
+      child: Container(
+        decoration: BoxDecoration(
+          color: raised,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _IconToggle(
+              icon: Icons.grid_on_outlined,
+              tooltip: 'Toggle grid',
+              active: view.showGrid,
+              color: view.showGrid ? accent : fgMuted,
+              onTap: onToggleGrid,
+            ),
+            _IconToggle(
+              icon: Icons.straighten_outlined,
+              tooltip: 'Toggle rulers',
+              active: view.showRulers,
+              color: view.showRulers ? accent : fgMuted,
+              onTap: onToggleRulers,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _IconToggle extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final bool active;
+  final Color color;
+  final VoidCallback onTap;
+
+  const _IconToggle({
+    required this.icon,
+    required this.tooltip,
+    required this.active,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          width: 30,
+          height: 30,
+          alignment: Alignment.center,
+          child: Icon(icon, size: 16, color: color),
         ),
       ),
     );
@@ -231,8 +347,12 @@ class _GraphPainter extends CustomPainter {
     // World transform: pan + zoom about the canvas center, applied to everything.
     canvas.translate(size.width / 2, size.height / 2);
     canvas.scale(view.scale);
-    canvas.translate(-size.width / 2 + view.pan.dx, -size.height / 2 + view.pan.dy);
+    canvas.translate(
+      -size.width / 2 + view.pan.dx,
+      -size.height / 2 + view.pan.dy,
+    );
 
+    if (view.showGrid) _paintGrid(canvas, size);
     _paintColumns(canvas);
     _paintEdges(canvas);
     for (final n in graph.nodes) {
@@ -240,6 +360,117 @@ class _GraphPainter extends CustomPainter {
     }
 
     canvas.restore();
+
+    // Rulers are screen-space — painted after restore so they stay fixed to the
+    // viewport edges while the world pans/zooms beneath them.
+    if (view.showRulers) _paintRulers(canvas, size);
+  }
+
+  // World-space dot grid. Drawn inside the pan/zoom transform so the dots travel
+  // with the surface; spacing is constant world units, so zoom changes density.
+  void _paintGrid(Canvas canvas, Size size) {
+    final paint = Paint()..color = fgFaint.withValues(alpha: 0.12);
+    // The visible world rect, inverse-transformed from the viewport.
+    final halfW = (size.width / 2) / view.scale;
+    final halfH = (size.height / 2) / view.scale;
+    final cx = size.width / 2 - view.pan.dx;
+    final cy = size.height / 2 - view.pan.dy;
+    final left = cx - halfW;
+    final right = cx + halfW;
+    final top = cy - halfH;
+    final bottom = cy + halfH;
+    final startX = (left / kGridSpacing).floor() * kGridSpacing;
+    final startY = (top / kGridSpacing).floor() * kGridSpacing;
+    for (var x = startX; x <= right; x += kGridSpacing) {
+      for (var y = startY; y <= bottom; y += kGridSpacing) {
+        canvas.drawCircle(Offset(x, y), 1.0, paint);
+      }
+    }
+  }
+
+  // Screen-space rulers along the top and left edges, graduated in world units.
+  // We iterate grid-line *indices*, project each to a screen position with the
+  // inverse world transform, and draw the tick there — so it's O(visible lines),
+  // not O(pixels), and the numbers always match the grid the user is looking at.
+  //
+  // World→screen: sx = (wx - size.width/2 + pan.dx) * scale + size.width/2
+  // (the inverse of the painter's world transform). Top ruler varies wx; left
+  // ruler varies wy. The ruler strips occupy [0, kRulerThickness).
+  void _paintRulers(Canvas canvas, Size size) {
+    final bg = bgDeep.withValues(alpha: 0.92);
+    final tick = fgFaint.withValues(alpha: 0.5);
+    final labelStyle = TextStyle(color: fgMuted, fontSize: 9);
+
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, size.width, kRulerThickness),
+      Paint()..color = bg,
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, kRulerThickness, size.height),
+      Paint()..color = bg,
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, kRulerThickness, kRulerThickness),
+      Paint()..color = bg,
+    );
+
+    final s = view.scale;
+    final originX = size.width / 2 - view.pan.dx;
+    final originY = size.height / 2 - view.pan.dy;
+
+    // Visible world bounds (inverse of the transform at the strip edges).
+    final worldLeft = originX - (size.width / 2) / s;
+    final worldTop = originY - (size.height / 2) / s;
+
+    // Top ruler — one tick per vertical grid line that falls in the viewport.
+    for (var idx = (worldLeft / kGridSpacing).floor(); ; idx++) {
+      final wx = idx * kGridSpacing;
+      final sx = (wx - originX) * s + size.width / 2;
+      if (sx < kRulerThickness) continue;
+      if (sx >= size.width) break;
+      final major = idx % kRulerLabelEvery == 0;
+      canvas.drawLine(
+        Offset(sx, major ? 4.0 : 9.0),
+        Offset(sx, kRulerThickness),
+        Paint()
+          ..color = tick
+          ..strokeWidth = 0.5,
+      );
+      if (major)
+        _paintLabel(canvas, '${(wx).round()}', Offset(sx + 2, 2), labelStyle);
+    }
+
+    // Left ruler — one tick per horizontal grid line that falls in the viewport.
+    for (var idx = (worldTop / kGridSpacing).floor(); ; idx++) {
+      final wy = idx * kGridSpacing;
+      final sy = (wy - originY) * s + size.height / 2;
+      if (sy < kRulerThickness) continue;
+      if (sy >= size.height) break;
+      final major = idx % kRulerLabelEvery == 0;
+      canvas.drawLine(
+        Offset(major ? 4.0 : 9.0, sy),
+        Offset(kRulerThickness, sy),
+        Paint()
+          ..color = tick
+          ..strokeWidth = 0.5,
+      );
+      if (major) {
+        // Rotate the label to read up the left edge.
+        canvas.save();
+        canvas.translate(2, sy - 2);
+        canvas.rotate(-1.5707963);
+        _paintLabel(canvas, '${(wy).round()}', Offset.zero, labelStyle);
+        canvas.restore();
+      }
+    }
+  }
+
+  void _paintLabel(Canvas canvas, String text, Offset at, TextStyle style) {
+    final tp = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, at);
   }
 
   void _paintColumns(Canvas canvas) {
@@ -365,5 +596,7 @@ class _GraphPainter extends CustomPainter {
       old.view.scale != view.scale ||
       old.view.pan != view.pan ||
       old.view.selectedId != view.selectedId ||
-      old.view.nodeOffsets != view.nodeOffsets;
+      old.view.nodeOffsets != view.nodeOffsets ||
+      old.view.showGrid != view.showGrid ||
+      old.view.showRulers != view.showRulers;
 }
