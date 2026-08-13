@@ -11,6 +11,7 @@
 
 import 'package:flutter/material.dart' hide Align;
 
+import '../builder/content_edit_scope.dart';
 import '../eval/eval.dart';
 import '../eval/history.dart';
 import '../ir/ir.dart';
@@ -83,12 +84,24 @@ class ValoricApp extends StatefulWidget {
   /// the current chrome brightness so the preview never discolors against it.
   final Brightness brightness;
 
+  /// Content-mode seam. When [contentEditEnabled] is true, [Emit] renders each
+  /// [NText] as an inline editable field seeded from [contentOverrides]
+  /// (nodeId → text, falling back to the IR content). Edits route back through
+  /// [onContentTextChanged]; the real IR is never mutated. Both null in the
+  /// isolated widget tests, which keep their uncontrolled, read-only walk.
+  final bool contentEditEnabled;
+  final Map<String, String>? contentOverrides;
+  final void Function(String nodeId, String text)? onContentTextChanged;
+
   const ValoricApp({
     super.key,
     required this.app,
     this.rt,
     this.onStepped,
     this.brightness = Brightness.light,
+    this.contentEditEnabled = false,
+    this.contentOverrides,
+    this.onContentTextChanged,
   });
 
   @override
@@ -159,7 +172,31 @@ class Emit {
         final selectedId = scope?.selectedNodeId;
         final isSelected = selectedId == n.id;
 
-        final raw = _nodeRaw(rt, n, step, cfg);
+        // Content mode: an override map + callback live above the walk in a
+        // [ContentEditScope]. When enabled, [NText] renders as an inline
+        // editable field seeded from the override (falling back to the IR
+        // content); edits route back through [onContentTextChanged].
+        final ce = ContentEditScope.of(context);
+        final ceEnabled = ce?.enabled ?? false;
+        final ceOverrides = ce?.overrides;
+        final ceChanged = ce?.onTextChanged;
+        String? effectiveText(NodeKind k) => switch (k) {
+          NText(content: final c) =>
+            (ceEnabled && ceOverrides?.containsKey(n.id) == true)
+                ? ceOverrides![n.id]
+                : c,
+          _ => null,
+        };
+
+        final raw = _nodeRaw(
+          rt,
+          n,
+          step,
+          cfg,
+          contentEditEnabled: ceEnabled,
+          effectiveText: effectiveText(n.k),
+          onContentTextChanged: ceEnabled ? ceChanged : null,
+        );
 
         if (scope?.onSelectNode == null) return raw;
 
@@ -184,21 +221,45 @@ class Emit {
   }
 
   static Widget _nodeRaw(
-      Rt rt, Node n, StepFn step, ParametricConfig cfg) {
+    Rt rt,
+    Node n,
+    StepFn step,
+    ParametricConfig cfg, {
+    bool contentEditEnabled = false,
+    String? effectiveText,
+    void Function(String nodeId, String text)? onContentTextChanged,
+  }) {
     switch (n.k) {
       case NStack(dir: final d, gap: final g, kids: final kids):
         return _stack(rt, kids, d, g, n.style, step, cfg);
       case NText(content: final c):
+        final text = effectiveText ?? c;
+        final style = TextStyle(
+            color: _fgColor(n.style),
+            fontSize: _fontSize(n.style, cfg),
+            fontWeight: _fontWeight(n.style),
+            fontFamily: _fontFamily(n.style),
+            letterSpacing: _letterSpacing(n.style));
+        // Content mode: the same text, but inline-editable — wording changes,
+        // layout untouched. A borderless TextField reads as body text until
+        // focused, matching the property inspector's editable fields.
+        if (contentEditEnabled) {
+          // Same padding as the static branch so the editable field occupies the
+          // exact same space — layout untouched, only the wording is live.
+          return Padding(
+            padding: _pad(n.style, cfg),
+            child: _InlineEditableText(
+              nodeId: n.id,
+              text: text,
+              textAlign: _textAlign(n.style),
+              style: style,
+              onContentTextChanged: onContentTextChanged,
+            ),
+          );
+        }
         return Padding(
           padding: _pad(n.style, cfg),
-          child: Text(c,
-              textAlign: _textAlign(n.style),
-              style: TextStyle(
-                  color: _fgColor(n.style),
-                  fontSize: _fontSize(n.style, cfg),
-                  fontWeight: _fontWeight(n.style),
-                  fontFamily: _fontFamily(n.style),
-                  letterSpacing: _letterSpacing(n.style))),
+          child: Text(text, textAlign: _textAlign(n.style), style: style),
         );
       case NButton(label: final l, act: _):
         return _button(rt, n.id, l, n.style, step, cfg);
@@ -452,6 +513,87 @@ class _InputState extends State<_Input> {
           isDense: true,
         ),
         onChanged: (t) => widget.step(DevEdited(widget.id, t), Eval.edit(widget.rt, widget.id, t)),
+      ),
+    );
+  }
+}
+
+/// One inline-editable text node — content mode's projection of [NText]. It
+/// looks like body text until focused (borderless, same style), then accepts
+/// edits that route back through [onContentTextChanged]. The controller is
+/// seeded from the resolved text and only synced on external change while the
+/// field is *un*focused, so typing is never clobbered mid-keystroke — the same
+/// contract [_Input] honors for input cells.
+class _InlineEditableText extends StatefulWidget {
+  final String nodeId;
+  final String text;
+  final TextAlign? textAlign;
+  final TextStyle style;
+  final void Function(String nodeId, String text)? onContentTextChanged;
+
+  const _InlineEditableText({
+    required this.nodeId,
+    required this.text,
+    required this.textAlign,
+    required this.style,
+    this.onContentTextChanged,
+  });
+
+  @override
+  State<_InlineEditableText> createState() => _InlineEditableTextState();
+}
+
+class _InlineEditableTextState extends State<_InlineEditableText> {
+  late final TextEditingController _c;
+  final FocusNode _focus = FocusNode();
+  bool _seeded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = TextEditingController(text: widget.text);
+    _seeded = true;
+  }
+
+  @override
+  void didUpdateWidget(_InlineEditableText old) {
+    super.didUpdateWidget(old);
+    // Sync an external override (e.g. reverting to IR text) only while the user
+    // is not actively editing this field — otherwise keystrokes get clobbered.
+    if (_seeded &&
+        !_focus.hasFocus &&
+        widget.text != old.text &&
+        _c.text != widget.text) {
+      _c.text = widget.text;
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // IntrinsicWidth: a TextField's InputDecorator cannot take an unbounded
+    // width (it asserts maxWidth < infinity), but a text node can live inside a
+    // horizontal scroll row. Sizing to the text's intrinsic width keeps the
+    // field the exact width of the wording it replaces — invisible until edited.
+    return IntrinsicWidth(
+      child: TextField(
+        controller: _c,
+        focusNode: _focus,
+        textAlign: widget.textAlign ?? TextAlign.start,
+        maxLines: null,
+        style: widget.style,
+        decoration: const InputDecoration(
+          isDense: true,
+          border: InputBorder.none,
+          contentPadding: EdgeInsets.zero,
+        ),
+        onChanged: (t) => widget.onContentTextChanged?.call(widget.nodeId, t),
       ),
     );
   }

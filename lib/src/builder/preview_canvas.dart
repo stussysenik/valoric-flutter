@@ -10,6 +10,7 @@ import '../emit/emit.dart';
 import '../eval/eval.dart';
 import '../ir/ir.dart';
 import 'app_theme.dart';
+import 'content_edit_scope.dart';
 
 enum DeviceFrame { mobile, tablet, desktop }
 
@@ -32,6 +33,15 @@ class PreviewCanvas extends StatelessWidget {
   // shows a light rectangle floating in a dark surround (the discoloration).
   final Brightness brightness;
 
+  // Content mode: when [contentEditEnabled] is true the preview renders text
+  // nodes as inline-editable fields instead of static text. Edits accumulate in
+  // [contentOverrides] (nodeId → text) and route back through
+  // [onContentTextChanged]; the IR kernel is never mutated. All three null in
+  // the isolated widget tests, which keep their read-only preview.
+  final bool contentEditEnabled;
+  final Map<String, String>? contentOverrides;
+  final void Function(String nodeId, String text)? onContentTextChanged;
+
   const PreviewCanvas({
     super.key,
     required this.device,
@@ -42,6 +52,9 @@ class PreviewCanvas extends StatelessWidget {
     this.rt,
     this.onStepped,
     this.brightness = Brightness.light,
+    this.contentEditEnabled = false,
+    this.contentOverrides,
+    this.onContentTextChanged,
   });
 
   @override
@@ -85,11 +98,16 @@ class PreviewCanvas extends StatelessWidget {
               device: device,
               // Controlled when the parent wires rt/onStepped (live app); the
               // widget falls back to owning its own runtime in isolation tests.
-              child: ValoricApp(
-                app: parsed!.app,
-                rt: rt,
-                onStepped: onStepped,
-                brightness: brightness,
+              child: ContentEditScope(
+                enabled: contentEditEnabled,
+                overrides: contentOverrides ?? const {},
+                onTextChanged: onContentTextChanged ?? (id, text) {},
+                child: ValoricApp(
+                  app: parsed!.app,
+                  rt: rt,
+                  onStepped: onStepped,
+                  brightness: brightness,
+                ),
               ),
             ),
     );

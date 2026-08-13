@@ -71,6 +71,13 @@ class _BuilderScreenState extends State<BuilderScreen> {
   // the architecture node graph (Graph) — the new IDE map. A tab strip switches.
   bool _showGraph = false;
 
+  // Content mode: the preview renders text nodes as inline-editable fields so
+  // the user can rewrite the generated app's wording without touching layout.
+  // Edits live in [_contentOverrides] (nodeId → text); the IR kernel is never
+  // mutated. Toggling it off restores the original wording.
+  bool _contentEditEnabled = false;
+  final Map<String, String> _contentOverrides = {};
+
   // The active design philosophy for the whole IDE surface. Provided to the tree
   // through DesignModeScope so the chrome + wizard restyle live on toggle.
   DesignMode _designMode = DesignMode.carbon;
@@ -403,6 +410,9 @@ class _BuilderScreenState extends State<BuilderScreen> {
                         _CenterTabStrip(
                           showGraph: _showGraph,
                           onToggle: (g) => setState(() => _showGraph = g),
+                          contentEdit: _contentEditEnabled,
+                          onToggleContentEdit: (v) =>
+                              setState(() => _contentEditEnabled = v),
                         ),
                         Expanded(
                           child: _showGraph
@@ -422,6 +432,11 @@ class _BuilderScreenState extends State<BuilderScreen> {
                                   brightness: _isDark
                                       ? Brightness.dark
                                       : Brightness.light,
+                                  contentEditEnabled: _contentEditEnabled,
+                                  contentOverrides: _contentOverrides,
+                                  onContentTextChanged: (id, text) =>
+                                      setState(() => _contentOverrides[id] =
+                                          text),
                                 ),
                         ),
                         const Divider(height: 1),
@@ -471,7 +486,14 @@ class _OpenPaletteIntent extends Intent {
 class _CenterTabStrip extends StatelessWidget {
   final bool showGraph;
   final ValueChanged<bool> onToggle;
-  const _CenterTabStrip({required this.showGraph, required this.onToggle});
+  final bool contentEdit;
+  final ValueChanged<bool> onToggleContentEdit;
+  const _CenterTabStrip({
+    required this.showGraph,
+    required this.onToggle,
+    required this.contentEdit,
+    required this.onToggleContentEdit,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -491,6 +513,13 @@ class _CenterTabStrip extends StatelessWidget {
               border, () => onToggle(false)),
           _chip('Graph', Icons.hub_outlined, showGraph, fg, fgMuted, accent,
               border, () => onToggle(true)),
+          // Content mode: edit the generated app's wording in place. Only live
+          // in Preview — the graph projection has no text to edit.
+          if (!showGraph) ...[
+            const SizedBox(width: 8),
+            _chip('Content', Icons.text_fields, contentEdit, fg, fgMuted, accent,
+                border, () => onToggleContentEdit(!contentEdit)),
+          ],
         ],
       ),
     );
