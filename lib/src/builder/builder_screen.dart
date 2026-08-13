@@ -20,10 +20,13 @@ import 'app_theme.dart';
 import 'preview_canvas.dart';
 import 'time_travel_toolbar.dart';
 import 'ide/command_palette.dart';
+import 'ide/architecture_graph.dart';
 import 'ide/file_tree.dart';
 import 'ide/graph_canvas.dart';
+import 'ide/graph_scope.dart';
 import 'ide/ide_panels.dart';
 import 'ide/properties_panel.dart';
+import 'ide/valoric_graph.dart';
 
 class BuilderScreen extends StatefulWidget {
   final Generator generator;
@@ -55,6 +58,11 @@ class _BuilderScreenState extends State<BuilderScreen> {
   // Selection is owned here and projected to all three surfaces (graph canvas,
   // file tree, properties inspector) so they cannot drift.
   String? _selectedNodeId;
+
+  // The architecture graph is owned here too, so the property inspector can edit
+  // it. It starts as the canonical const and is rebound immutably on edit — see
+  // [GraphScope]. Every projection reads through the scope, so edits repaint all.
+  late ArchitectureGraph _graph = valoricGraph;
   BottomTab _bottomTab = BottomTab.console;
   final List<String> _consoleLog = [];
 
@@ -282,6 +290,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
   /// route, and ledger step. Bound to Ctrl/Cmd+K and the top-bar glyph.
   void _openPalette() {
     final targets = buildTargets(
+      graph: _graph,
       parsed: _parsed,
       rt: _rtHistory?.current,
       history: _rtHistory,
@@ -353,7 +362,10 @@ class _BuilderScreenState extends State<BuilderScreen> {
           },
           child: Focus(
             autofocus: true,
-            child: Scaffold(
+            child: GraphScope(
+              graph: _graph,
+              onChange: (g) => setState(() => _graph = g),
+              child: Scaffold(
               body: Column(
           children: [
             TimeTravelTopBar(
@@ -439,6 +451,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
             ),
           ],
         ),
+      ),
       ),
       ),
       ),

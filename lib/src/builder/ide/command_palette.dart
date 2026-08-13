@@ -16,7 +16,6 @@ import '../../eval/history.dart';
 import '../../ir/ir.dart';
 import '../app_theme.dart';
 import 'architecture_graph.dart';
-import 'valoric_graph.dart';
 
 /// The kind of thing a palette row jumps to — drives the icon + color.
 enum PaletteCategory { node, file, route, history }
@@ -41,6 +40,7 @@ class PaletteTarget {
 /// [onSelectNode] highlights across the three surfaces; [onTeleport] jumps the
 /// router; [onJumpHistory] rewires the ledger. Built fresh on each open.
 List<PaletteTarget> buildTargets({
+  required ArchitectureGraph graph,
   required PApp? parsed,
   required Rt? rt,
   required RtHistory? history,
@@ -49,7 +49,6 @@ List<PaletteTarget> buildTargets({
   required void Function(int index) onJumpHistory,
 }) {
   final out = <PaletteTarget>[];
-  final graph = valoricGraph;
 
   // Every architecture node + the files that realize it.
   for (final n in graph.nodes) {

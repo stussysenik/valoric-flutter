@@ -10,7 +10,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_theme.dart';
-import 'valoric_graph.dart';
+import 'graph_scope.dart';
 
 /// A file entry in the tree. [nodeId] links it to the graph node it realizes;
 /// null for directory headers, which are grouping rows not graph nodes.
@@ -34,8 +34,8 @@ class FileTree extends StatelessWidget {
 
   /// Build the tree from the graph: group each node's files under a node row,
   /// then add the files that aren't claimed by any node as "Other".
-  List<FileEntry> _buildEntries() {
-    final graph = valoricGraph;
+  List<FileEntry> _buildEntries(BuildContext context) {
+    final graph = GraphScope.of(context);
     final claimed = <String, String>{}; // path -> nodeId
     final nodeRows = <String, ({String title, String? nodeId, List<String> files})>{};
     for (final n in graph.nodes) {
@@ -72,7 +72,7 @@ class FileTree extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final entries = _buildEntries();
+    final entries = _buildEntries(context);
     final fg = BuilderTheme.fgOf(context);
     final fgMuted = BuilderTheme.fgMutedOf(context);
     final border = BuilderTheme.borderOf(context);

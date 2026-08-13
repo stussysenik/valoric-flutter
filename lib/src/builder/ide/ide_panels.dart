@@ -13,6 +13,7 @@ import '../../ai/generator.dart';
 import '../../eval/history.dart';
 import '../app_theme.dart';
 import 'architecture_graph.dart';
+import 'graph_scope.dart';
 import 'valoric_graph.dart';
 
 enum BottomTab { issues, console, graph, timeline }
@@ -404,7 +405,7 @@ class StatusBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fgMuted = BuilderTheme.fgFaintOf(context);
-    final graph = valoricGraph;
+    final graph = GraphScope.of(context);
     final sel = selectedNodeId == null ? null : graph.node(selectedNodeId!);
     final selLabel = sel == null ? 'no selection' : '${sel.col.title} · ${sel.title}';
     return Container(

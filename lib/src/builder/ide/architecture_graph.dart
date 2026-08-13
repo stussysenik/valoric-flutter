@@ -61,6 +61,29 @@ class ArchNode {
     this.files = const [],
     this.law = '',
   });
+
+  /// Immutable edit — returns a copy with the named fields replaced. The graph
+  /// itself never mutates; [ArchitectureGraph.withNode] swaps the node in, so
+  /// every projection reading through [GraphScope] reprojects from one model.
+  ArchNode copyWith({
+    String? title,
+    String? subtitle,
+    ArchColumn? col,
+    int? rank,
+    ArchKind? kind,
+    List<String>? files,
+    String? law,
+  }) =>
+      ArchNode(
+        id: id,
+        title: title ?? this.title,
+        subtitle: subtitle ?? this.subtitle,
+        col: col ?? this.col,
+        rank: rank ?? this.rank,
+        kind: kind ?? this.kind,
+        files: files ?? this.files,
+        law: law ?? this.law,
+      );
 }
 
 /// A directed relationship: [from] reads/yields/folds into [to]. The canvas
@@ -89,6 +112,16 @@ class ArchitectureGraph {
   }
 
   ArchNode? node(String id) => _byId[id];
+
+  /// Returns a new graph with [replaced] swapped in for the node of the same id.
+  /// The original is untouched — callers (the property editor) treat the graph
+  /// as immutable value and push the new copy up through [GraphScope].
+  ArchitectureGraph withNode(ArchNode replaced) {
+    return ArchitectureGraph(
+      [for (final n in nodes) n.id == replaced.id ? replaced : n],
+      edges,
+    );
+  }
 
   Map<ArchColumn, List<ArchNode>> get nodesByColumn {
     final out = <ArchColumn, List<ArchNode>>{};

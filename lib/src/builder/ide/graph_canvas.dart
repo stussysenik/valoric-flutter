@@ -13,7 +13,7 @@ import 'package:flutter/material.dart';
 
 import '../app_theme.dart';
 import 'architecture_graph.dart';
-import 'valoric_graph.dart';
+import 'graph_scope.dart';
 
 /// Pixel geometry of one node. Kept const; the canvas derives hit-rects from it.
 const double kNodeW = 156;
@@ -84,7 +84,9 @@ class GraphCanvas extends StatefulWidget {
 }
 
 class _GraphCanvasState extends State<GraphCanvas> {
-  final _graph = valoricGraph;
+  // Read through [GraphScope] so an edit in the property inspector rebinds the
+  // graph and the canvas repaints from the new model (and subscribes to edits).
+  ArchitectureGraph get _graph => GraphScope.of(context);
   GraphViewState _view = const GraphViewState();
 
   // The parent owns selection; when it changes from outside (file tree, etc.)

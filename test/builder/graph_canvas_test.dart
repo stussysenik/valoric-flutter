@@ -8,18 +8,30 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:valoric/src/builder/ide/graph_canvas.dart';
+import 'package:valoric/src/builder/ide/graph_scope.dart';
+import 'package:valoric/src/builder/ide/valoric_graph.dart';
 
 Color _iconColor(WidgetTester tester, IconData icon) =>
     (tester.widget<Icon>(find.byIcon(icon))).color!;
+
+// The canvas reads its graph through [GraphScope], so the test harness must
+// provide one — mirroring how [BuilderScreen] hosts it in the product.
+Widget _harness({required GraphCanvas canvas}) => MaterialApp(
+      home: Scaffold(
+        body: GraphScope(
+          graph: valoricGraph,
+          onChange: (_) {},
+          child: canvas,
+        ),
+      ),
+    );
 
 void main() {
   testWidgets('grid + rulers default on; toggles flip active state', (
     tester,
   ) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(body: GraphCanvas(onSelectNode: _noop)),
-      ),
+      _harness(canvas: const GraphCanvas(onSelectNode: _noop)),
     );
     await tester.pumpAndSettle();
 
@@ -52,9 +64,7 @@ void main() {
 
   testWidgets('canvas survives a pan gesture without throwing', (tester) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(body: GraphCanvas(onSelectNode: _noop)),
-      ),
+      _harness(canvas: const GraphCanvas(onSelectNode: _noop)),
     );
     await tester.pumpAndSettle();
 
