@@ -11,6 +11,7 @@ import '../eval/eval.dart';
 import '../ir/ir.dart';
 import 'app_theme.dart';
 import 'content_edit_scope.dart';
+import 'shimmer.dart';
 
 enum DeviceFrame { mobile, tablet, desktop }
 
@@ -114,46 +115,59 @@ class PreviewCanvas extends StatelessWidget {
   }
 }
 
-class _LoadingStage extends StatefulWidget {
+class _LoadingStage extends StatelessWidget {
   const _LoadingStage({super.key});
 
   @override
-  State<_LoadingStage> createState() => _LoadingStageState();
-}
-
-class _LoadingStageState extends State<_LoadingStage>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 900),
-  )..repeat(reverse: true);
-
-  late final Animation<double> _opacity =
-      Tween<double>(begin: 0.35, end: 1.0).animate(_controller);
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
+    // A skeleton that previews the *shape* of the app about to arrive — a
+    // header bar, a title, a few text lines, a card grid — under a sweeping
+    // shimmer. Feels shorter than a spinner and never lies about the state.
+    final base = BuilderTheme.panelRaisedOf(context);
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Blocks are opaque baseColor; the Shimmer's translucent-white band
+        // lightens each as it sweeps past.
+        ShimmerBlock(width: 96, height: 16, radius: 8, color: base),
+        const SizedBox(height: 10),
+        ShimmerBlock(width: 220, height: 22, radius: 6, color: base),
+        const SizedBox(height: 8),
+        ShimmerBlock(width: 170, height: 12, radius: 6, color: base),
+        const SizedBox(height: 8),
+        ShimmerBlock(width: 200, height: 12, radius: 6, color: base),
+        const SizedBox(height: 18),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < 3; i++) ...[
+              if (i > 0) const SizedBox(width: 12),
+              Container(
+                width: 92,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: base,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        FadeTransition(
-          opacity: _opacity,
-          child: Container(
-            width: 18,
-            height: 18,
-            decoration: const BoxDecoration(
-              color: BuilderTheme.accent,
-              shape: BoxShape.circle,
-            ),
-          ),
+        Shimmer(
+          baseColor: base,
+          // srcATop: a translucent-white band lightens the opaque blocks as it
+          // passes — a clean sweep in both light and dark themes.
+          highlightColor: Colors.white.withValues(alpha: 0.22),
+          child: content,
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
         const Text(
           'Generating…',
           style: TextStyle(color: BuilderTheme.fgFaint, fontSize: 13),
