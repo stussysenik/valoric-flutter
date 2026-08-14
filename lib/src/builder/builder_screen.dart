@@ -9,23 +9,26 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 import '../ai/cerebras_generator.dart';
+import '../ai/enhanced_mock_generator.dart';
 import '../ai/generator.dart';
-import '../ai/mock_generator.dart';
+import '../emit/web_emit.dart';
+import 'web_preview.dart';
 import '../eval/eval.dart';
 import '../eval/history.dart';
 import '../ir/ir.dart';
 import '../ir/parse.dart';
+import 'store_screen.dart';
 import '../design/design_system.dart';
 import 'app_theme.dart';
+import 'chat_ai_panel.dart';
+import 'nav_sidebar.dart';
 import 'preview_canvas.dart';
 import 'time_travel_toolbar.dart';
 import 'ide/command_palette.dart';
 import 'ide/architecture_graph.dart';
-import 'ide/file_tree.dart';
 import 'ide/graph_canvas.dart';
 import 'ide/graph_scope.dart';
 import 'ide/ide_panels.dart';
-import 'ide/properties_panel.dart';
 import 'ide/valoric_graph.dart';
 
 class BuilderScreen extends StatefulWidget {
@@ -63,13 +66,13 @@ class _BuilderScreenState extends State<BuilderScreen> {
   // it. It starts as the canonical const and is rebound immutably on edit — see
   // [GraphScope]. Every projection reads through the scope, so edits repaint all.
   late ArchitectureGraph _graph = valoricGraph;
-  BottomTab _bottomTab = BottomTab.console;
-  final List<String> _consoleLog = [];
 
   // The center is split into two projections of the same kernel: the live
   // generated app (Preview, the default — what the user came here to see) and
   // the architecture node graph (Graph) — the new IDE map. A tab strip switches.
+  // Web preview shows the generated HTML rendered in-app.
   bool _showGraph = false;
+  bool _showWeb = false;
 
   // Content mode: the preview renders text nodes as inline-editable fields so
   // the user can rewrite the generated app's wording without touching layout.
@@ -82,6 +85,19 @@ class _BuilderScreenState extends State<BuilderScreen> {
   // through DesignModeScope so the chrome + wizard restyle live on toggle.
   DesignMode _designMode = DesignMode.carbon;
 
+  // Imported JS/CSS assets — added via the Store. Embedded in the web export
+  // and executed in the in-app web preview.
+  final List<String> _importedJs = [];
+  final List<String> _importedCss = [];
+
+  // --- Chat conversation + brownfield diffing ---------------------------------
+  // Every prompt and response goes into [_messages] so the chat panel can
+  // render a full conversation. [_previousApp] is the last successfully
+  // parsed IR — the next generation diffs against it for brownfield work.
+  final List<ChatMessage> _messages = [];
+  App? _previousApp;
+  NavDestination _navDestination = NavDestination.generate;
+
   @override
   void dispose() {
     _promptController.dispose();
@@ -92,10 +108,22 @@ class _BuilderScreenState extends State<BuilderScreen> {
     final text = _promptController.text.trim();
     if (text.isEmpty) return;
 
+    final userMsg = ChatMessage(
+      role: 'user',
+      content: text,
+      timestamp: DateTime.now(),
+    );
+    final generatingMsg = ChatMessage(
+      role: 'assistant',
+      content: 'Generating…',
+      timestamp: DateTime.now(),
+      isGenerating: true,
+    );
     setState(() {
       _status = GenerationStatus.generating;
       _refusalText = null;
-      _consoleLog.add('› $text');
+      _messages.add(userMsg);
+      _messages.add(generatingMsg);
     });
     if (_history.isEmpty || _history.first != text) {
       _history.insert(0, text);
@@ -108,33 +136,57 @@ class _BuilderScreenState extends State<BuilderScreen> {
       switch (parsed) {
         case PApp(app: final app):
           final initialRt = Eval.init(app);
+          final diffSummary = _computeDiff(_previousApp, app);
+          final nodeCount = _countNodes(app);
+          final assistantMsg = ChatMessage(
+            role: 'assistant',
+            content: 'App generated successfully. '
+                '${app.cells.length} cells, $nodeCount nodes.',
+            timestamp: DateTime.now(),
+            cellCount: app.cells.length,
+            nodeCount: nodeCount,
+            diffSummary: diffSummary,
+          );
           setState(() {
             _status = GenerationStatus.ready;
             _rawJson = generated.json;
             _parsed = PApp(app);
+            _previousApp = app;
             _refusalText = null;
-            _rtHistory = RtHistory.initial(initialRt).push(
-              'Generated: ${text.length > 40 ? '${text.substring(0, 40)}…' : text}',
-              initialRt,
-              event: DevGenerated(text),
-            );
-            _consoleLog.add('✓ parsed — ${_routerViews.length} routes');
+            _rtHistory = (_rtHistory ?? RtHistory.initial(initialRt))
+                .push(
+                  'Generated: ${text.length > 40 ? '${text.substring(0, 40)}…' : text}',
+                  initialRt,
+                  event: DevGenerated(text),
+                );
+            _messages[_messages.length - 1] = assistantMsg;
           });
         case PRefusal(refusal: final r):
+          final refusalMsg = ChatMessage(
+            role: 'assistant',
+            content: 'Generation refused by gate ${r.gate}',
+            timestamp: DateTime.now(),
+            refusalText: '${r.gate} @ "${r.path}": ${r.msg}',
+          );
           setState(() {
             _status = GenerationStatus.refused;
             _rawJson = generated.json;
             _parsed = null;
             _refusalText = 'Gate ${r.gate} at "${r.path}": ${r.msg}';
-            _consoleLog.add('✗ gate ${r.gate} refused at "${r.path}"');
+            _messages[_messages.length - 1] = refusalMsg;
           });
       }
     } catch (e) {
+      final errorMsg = ChatMessage(
+        role: 'system',
+        content: 'Error: $e',
+        timestamp: DateTime.now(),
+      );
       if (!mounted) return;
       setState(() {
         _status = GenerationStatus.error;
         _refusalText = e.toString();
-        _consoleLog.add('error: $e');
+        _messages[_messages.length - 1] = errorMsg;
       });
     }
   }
@@ -145,6 +197,130 @@ class _BuilderScreenState extends State<BuilderScreen> {
     _promptController.text = prompt;
     _promptController.selection = TextSelection.collapsed(offset: prompt.length);
     _generate();
+  }
+
+  /// Exports the current app as a self-contained HTML file. The file is
+  /// generated by the Web Emit target and copied to the clipboard.
+  /// Imported JS/CSS assets from the Store are embedded in the output.
+  void _exportHtml() {
+    final app = _parsed?.app;
+    if (app == null) return;
+    final html = WebEmit.render(
+      app,
+      importedJs: _importedJs,
+      importedCss: _importedCss,
+    );
+    Clipboard.setData(ClipboardData(text: html));
+    final assetInfo = _importedJs.isEmpty && _importedCss.isEmpty
+        ? ''
+        : ' [${_importedJs.length} JS, ${_importedCss.length} CSS assets]';
+    final msg = ChatMessage(
+      role: 'system',
+      content: 'Exported self-contained HTML (${html.length} bytes)$assetInfo — copied to clipboard',
+      timestamp: DateTime.now(),
+    );
+    setState(() => _messages.add(msg));
+  }
+
+  // --- Brownfield diffing --------------------------------------------------
+
+  /// Computes a human-readable diff summary between the previous and current
+  /// app. Returns an empty list when there is no previous app (greenfield).
+  List<String> _computeDiff(App? previous, App current) {
+    if (previous == null) {
+      return ['First generation — greenfield'];
+    }
+    final diff = <String>[];
+    // Cell count delta
+    final prevCells = previous.cells.length;
+    final currCells = current.cells.length;
+    final cellDelta = currCells - prevCells;
+    if (cellDelta != 0) {
+      diff.add('Cells: $prevCells → $currCells '
+          '${cellDelta > 0 ? "+" : ""}$cellDelta');
+    } else {
+      diff.add('$currCells cells (unchanged)');
+    }
+    // Edge count delta
+    final prevEdges = previous.edges.length;
+    final currEdges = current.edges.length;
+    final edgeDelta = currEdges - prevEdges;
+    if (edgeDelta != 0) {
+      diff.add('Edges: $prevEdges → $currEdges '
+          '${edgeDelta > 0 ? "+" : ""}$edgeDelta');
+    }
+    // Node type counts
+    final currCounts = _nodeTypeCounts(current);
+    final prevCounts = _nodeTypeCounts(previous);
+    for (final type in currCounts.keys) {
+      final currCount = currCounts[type]!;
+      final prevCount = prevCounts[type] ?? 0;
+      if (currCount != prevCount) {
+        final delta = currCount - prevCount;
+        diff.add('$type: $prevCount → $currCount '
+            '${delta > 0 ? "+" : ""}$delta');
+      }
+    }
+    for (final type in prevCounts.keys) {
+      if (!currCounts.containsKey(type)) {
+        diff.add('$type: ${prevCounts[type]} → 0 (removed)');
+      }
+    }
+    return diff.isEmpty ? ['No structural changes'] : diff;
+  }
+
+  /// Counts the total nodes (recursively) in an app.
+  int _countNodes(App app) {
+    var count = 0;
+    void walk(NodeKind k) {
+      count++;
+      switch (k) {
+        case NStack(kids: final kids) ||
+              NEach(kids: final kids) ||
+              NGrid(kids: final kids) ||
+              NScreen(kids: final kids):
+          for (final c in kids) {
+            walk(c.k);
+          }
+        case NText() || NButton() || NInput() || NImg():
+          break;
+      }
+    }
+
+    walk(app.root.k);
+    return count;
+  }
+
+  /// Counts nodes by their runtime type for diffing.
+  Map<String, int> _nodeTypeCounts(App app) {
+    final counts = <String, int>{};
+    String label(NodeKind k) => switch (k) {
+          NScreen() => 'screens',
+          NStack() => 'stacks',
+          NText() => 'texts',
+          NButton() => 'buttons',
+          NInput() => 'inputs',
+          NGrid() => 'grids',
+          NEach() => 'lists',
+          NImg() => 'images',
+        };
+    void walk(NodeKind k) {
+      counts[label(k)] = (counts[label(k)] ?? 0) + 1;
+      switch (k) {
+        case NStack(kids: final kids) ||
+              NEach(kids: final kids) ||
+              NGrid(kids: final kids) ||
+              NScreen(kids: final kids):
+          for (final c in kids) {
+            walk(c.k);
+          }
+        case NText() || NButton() || NInput() || NImg():
+          break;
+      }
+    }
+
+    walk(app.root.k);
+    return counts;
   }
 
   // --- Data-first ledger + outcome-based navigation -------------------------
@@ -357,12 +533,20 @@ class _BuilderScreenState extends State<BuilderScreen> {
         shortcuts: <ShortcutActivator, Intent>{
           SingleActivator(LogicalKeyboardKey.keyK, meta: true): const _OpenPaletteIntent(),
           SingleActivator(LogicalKeyboardKey.keyK, control: true): const _OpenPaletteIntent(),
+          SingleActivator(LogicalKeyboardKey.keyE, meta: true, shift: true): const _ExportHtmlIntent(),
+          SingleActivator(LogicalKeyboardKey.keyE, control: true, shift: true): const _ExportHtmlIntent(),
         },
         child: Actions(
           actions: <Type, Action<Intent>>{
             _OpenPaletteIntent: CallbackAction<_OpenPaletteIntent>(
               onInvoke: (_) {
                 _openPalette();
+                return null;
+              },
+            ),
+            _ExportHtmlIntent: CallbackAction<_ExportHtmlIntent>(
+              onInvoke: (_) {
+                _exportHtml();
                 return null;
               },
             ),
@@ -399,9 +583,11 @@ class _BuilderScreenState extends State<BuilderScreen> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  FileTree(
+                  NavSidebar(
                     selectedNodeId: _selectedNodeId,
                     onSelectNode: (id) => setState(() => _selectedNodeId = id),
+                    activeDestination: _navDestination,
+                    onNavigate: (dest) => setState(() => _navDestination = dest),
                   ),
                   const VerticalDivider(width: 1),
                   Expanded(
@@ -409,53 +595,96 @@ class _BuilderScreenState extends State<BuilderScreen> {
                       children: [
                         _CenterTabStrip(
                           showGraph: _showGraph,
-                          onToggle: (g) => setState(() => _showGraph = g),
+                          onToggle: (g) => setState(() {
+                            _showGraph = g;
+                            if (g) _showWeb = false;
+                          }),
                           contentEdit: _contentEditEnabled,
                           onToggleContentEdit: (v) =>
                               setState(() => _contentEditEnabled = v),
+                          showWeb: _showWeb,
+                          onToggleWeb: (v) => setState(() {
+                            _showWeb = v;
+                            if (v) _showGraph = false;
+                          }),
                         ),
                         Expanded(
-                          child: _showGraph
-                              ? GraphCanvas(
-                                  selectedId: _selectedNodeId,
-                                  onSelectNode: (id) =>
-                                      setState(() => _selectedNodeId = id),
+                          child: _navDestination == NavDestination.store
+                              ? StoreScreen(
+                                  onImportTemplate: (json) {
+                                    final parsed = parseApp(json);
+                                    if (parsed case PApp(app: final app)) {
+                                      final rt = Eval.init(app);
+                                      setState(() {
+                                        _rawJson = json;
+                                        _parsed = PApp(app);
+                                        _previousApp = app;
+                                        _status = GenerationStatus.ready;
+                                        _rtHistory =
+                                            RtHistory.initial(rt);
+                                        _navDestination =
+                                            NavDestination.generate;
+                                      });
+                                    }
+                                  },
+                                  onImportAsset: (asset) {
+                                    setState(() {
+                                      if (asset.isJs) {
+                                        _importedJs.add(asset.content);
+                                      } else {
+                                        _importedCss.add(asset.content);
+                                      }
+                                    });
+                                    final msg = ChatMessage(
+                                      role: 'system',
+                                      content:
+                                          'Imported ${asset.name} (${asset.isJs ? "JS" : "CSS"}) — embedded in web export',
+                                      timestamp: DateTime.now(),
+                                    );
+                                    setState(() => _messages.add(msg));
+                                  },
                                 )
-                              : PreviewCanvas(
-                                  device: _device,
-                                  status: _status,
-                                  parsed: _parsed,
-                                  refusalText: _refusalText,
-                                  onTry: _tryExample,
-                                  rt: _rtHistory?.current,
-                                  onStepped: _record,
-                                  brightness: _isDark
-                                      ? Brightness.dark
-                                      : Brightness.light,
-                                  contentEditEnabled: _contentEditEnabled,
-                                  contentOverrides: _contentOverrides,
-                                  onContentTextChanged: (id, text) =>
-                                      setState(() => _contentOverrides[id] =
-                                          text),
-                                ),
-                        ),
-                        const Divider(height: 1),
-                        BottomPanel(
-                          tab: _bottomTab,
-                          onTabChanged: (t) => setState(() => _bottomTab = t),
-                          refusalText: _refusalText,
-                          history: _rtHistory,
-                          onJumpHistory: _jumpHistory,
-                          promptController: _promptController,
-                          onGenerate: _generate,
-                          consoleLog: _consoleLog,
-                          status: _status,
+                              : _showWeb
+                                  ? _buildWebPreview()
+                                  : _showGraph
+                                      ? GraphCanvas(
+                                          selectedId: _selectedNodeId,
+                                          onSelectNode: (id) =>
+                                              setState(
+                                                  () => _selectedNodeId = id),
+                                        )
+                                      : PreviewCanvas(
+                                      device: _device,
+                                      status: _status,
+                                      parsed: _parsed,
+                                      refusalText: _refusalText,
+                                      onTry: _tryExample,
+                                      rt: _rtHistory?.current,
+                                      onStepped: _record,
+                                      brightness: _isDark
+                                          ? Brightness.dark
+                                          : Brightness.light,
+                                      contentEditEnabled:
+                                          _contentEditEnabled,
+                                      contentOverrides: _contentOverrides,
+                                      onContentTextChanged:
+                                          (id, text) => setState(
+                                              () => _contentOverrides[
+                                                  id] = text),
+                                    ),
                         ),
                       ],
                     ),
                   ),
                   const VerticalDivider(width: 1),
-                  PropertiesPanel(selectedNodeId: _selectedNodeId),
+                  ChatAIPanel(
+                    messages: _messages,
+                    promptController: _promptController,
+                    onGenerate: _generate,
+                    status: _status,
+                    history: _rtHistory,
+                    refusalText: _refusalText,
+                  ),
                 ],
               ),
             ),
@@ -474,23 +703,51 @@ class _BuilderScreenState extends State<BuilderScreen> {
       ),
     );
   }
+
+  /// Builds the web preview — shows the generated HTML rendered in-app
+  /// using HtmlElementView. This is where imported JS/CSS assets come alive.
+  Widget _buildWebPreview() {
+    final app = _parsed?.app;
+    if (app == null) {
+      return const Center(
+        child: Text(
+          'Generate an app first, then switch to the Web tab to see it rendered.',
+          style: TextStyle(color: Color(0xFF6B7280), fontSize: 13),
+        ),
+      );
+    }
+    final html = WebEmit.render(
+      app,
+      importedJs: _importedJs,
+      importedCss: _importedCss,
+    );
+    return SplitWebPreview(html: html);
+  }
 }
 
 class _OpenPaletteIntent extends Intent {
   const _OpenPaletteIntent();
 }
 
-/// The center's two-way tab strip: the live app (Preview, default) vs. the
-/// architecture node graph (Graph). A segmented control so the switch is one tap
-/// and the active choice is unmistakable.
+class _ExportHtmlIntent extends Intent {
+  const _ExportHtmlIntent();
+}
+
+/// The center's tab strip: the live app (Preview, default) vs. the
+/// architecture node graph (Graph) vs. the web preview (Web). A segmented
+/// control so the switch is one tap and the active choice is unmistakable.
 class _CenterTabStrip extends StatelessWidget {
   final bool showGraph;
+  final bool showWeb;
   final ValueChanged<bool> onToggle;
+  final ValueChanged<bool> onToggleWeb;
   final bool contentEdit;
   final ValueChanged<bool> onToggleContentEdit;
   const _CenterTabStrip({
     required this.showGraph,
+    required this.showWeb,
     required this.onToggle,
+    required this.onToggleWeb,
     required this.contentEdit,
     required this.onToggleContentEdit,
   });
@@ -513,6 +770,8 @@ class _CenterTabStrip extends StatelessWidget {
               border, () => onToggle(false)),
           _chip('Graph', Icons.hub_outlined, showGraph, fg, fgMuted, accent,
               border, () => onToggle(true)),
+          _chip('Web', Icons.language_outlined, showWeb, fg, fgMuted, accent,
+              border, () => onToggleWeb(true)),
           // Content mode: edit the generated app's wording in place. Only live
           // in Preview — the graph projection has no text to edit.
           if (!showGraph) ...[
@@ -570,5 +829,5 @@ Generator resolveGenerator({String? cerebrasKey, http.Client? client}) {
   if (cerebrasKey != null && cerebrasKey.isNotEmpty) {
     return CerebrasGenerator(apiKey: cerebrasKey, client: client);
   }
-  return const MockGenerator();
+  return const EnhancedMockGenerator();
 }
