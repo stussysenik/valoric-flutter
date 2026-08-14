@@ -11,6 +11,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../../realtime/presence.dart';
 import '../app_theme.dart';
 import 'architecture_graph.dart';
 import 'graph_scope.dart';
@@ -77,7 +78,17 @@ class GraphCanvas extends StatefulWidget {
   /// changes the canvas adopts it, so the three projections stay in lockstep.
   final String? selectedId;
 
-  const GraphCanvas({super.key, required this.onSelectNode, this.selectedId});
+  /// Live roster of remote collaborators. When supplied the canvas paints each
+  /// collaborator's cursor + the node they have selected — the multiplayer
+  /// "ghosting" overlay. World-space, so it tracks pan/zoom with the surface.
+  final Map<String, Presence>? presences;
+
+  const GraphCanvas({
+    super.key,
+    required this.onSelectNode,
+    this.selectedId,
+    this.presences,
+  });
 
   @override
   State<GraphCanvas> createState() => _GraphCanvasState();
@@ -207,6 +218,7 @@ class _GraphCanvasState extends State<GraphCanvas> {
                   view: _view,
                   nodeCenter: _nodeCenter,
                   nodeRect: _nodeRect,
+                  presences: widget.presences ?? const {},
                   bgDeep: BuilderTheme.bgDeepOf(context),
                   border: BuilderTheme.borderOf(context),
                   fg: BuilderTheme.fgOf(context),
@@ -323,6 +335,7 @@ class _GraphPainter extends CustomPainter {
   final GraphViewState view;
   final Offset Function(ArchNode) nodeCenter;
   final Rect Function(ArchNode) nodeRect;
+  final Map<String, Presence> presences;
   final Color bgDeep;
   final Color border;
   final Color fg;
@@ -335,6 +348,7 @@ class _GraphPainter extends CustomPainter {
     required this.view,
     required this.nodeCenter,
     required this.nodeRect,
+    required this.presences,
     required this.bgDeep,
     required this.border,
     required this.fg,
@@ -360,6 +374,11 @@ class _GraphPainter extends CustomPainter {
     for (final n in graph.nodes) {
       _paintNode(canvas, n);
     }
+
+    // Presence overlay — world-space, so it tracks pan/zoom with the surface.
+    // Selection highlights first (on top of node bodies), then the cursors.
+    _paintSelectionHighlights(canvas);
+    _paintGhostCursors(canvas);
 
     canvas.restore();
 
@@ -600,5 +619,84 @@ class _GraphPainter extends CustomPainter {
       old.view.selectedId != view.selectedId ||
       old.view.nodeOffsets != view.nodeOffsets ||
       old.view.showGrid != view.showGrid ||
-      old.view.showRulers != view.showRulers;
+      old.view.showRulers != view.showRulers ||
+      !identical(old.presences, presences);
+
+  // --- Presence overlay -------------------------------------------------
+  // Each remote collaborator is rendered as a coloured ring around the node
+  // they have selected (their "look at") plus a labelled cursor at their
+  // world-space pointer. Both are drawn inside the world transform, so they pan
+  // + zoom with the graph and land exactly where the collaborator sees them.
+
+  void _paintSelectionHighlights(Canvas canvas) {
+    if (presences.isEmpty) return;
+    for (final p in presences.values) {
+      final nodeId = p.selectedNodeId;
+      if (nodeId == null) continue;
+      final node = graph.node(nodeId);
+      if (node == null) continue;
+      final rect = nodeRect(node);
+      final col = p.color;
+      // A soft outer glow + a crisp ring in the collaborator's colour.
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(rect.inflate(5), const Radius.circular(10)),
+        Paint()
+          ..color = col.withValues(alpha: 0.18)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(rect.inflate(4), const Radius.circular(9)),
+        Paint()
+          ..color = col.withValues(alpha: 0.85)
+          ..strokeWidth = 2.0
+          ..style = PaintingStyle.stroke,
+      );
+    }
+  }
+
+  void _paintGhostCursors(Canvas canvas) {
+    if (presences.isEmpty) return;
+    for (final p in presences.values) {
+      final c = p.cursor;
+      if (c == null) continue;
+      final col = p.color;
+      // Pointer nub — a small filled triangle, tip at the world point.
+      const s = 9.0;
+      final path = Path()
+        ..moveTo(c.dx, c.dy)
+        ..lineTo(c.dx - s, c.dy - s)
+        ..lineTo(c.dx - s * 0.4, c.dy - s)
+        ..close();
+      canvas.drawPath(path, Paint()..color = col);
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = Colors.white.withValues(alpha: 0.85)
+          ..strokeWidth = 1.0
+          ..style = PaintingStyle.stroke,
+      );
+
+      // Label pill just under the cursor.
+      final label = p.name;
+      final style = TextStyle(
+        color: Colors.white,
+        fontSize: 10,
+        fontWeight: FontWeight.w700,
+      );
+      final tp = TextPainter(
+        text: TextSpan(text: label, style: style),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final padX = 6.0;
+      final pillH = 16.0;
+      final pillW = tp.width + padX * 2;
+      final pillTop = c.dy + s + 2;
+      final pillRect = RRect.fromRectAndRadius(
+        Rect.fromLTWH(c.dx, pillTop, pillW, pillH),
+        Radius.circular(pillH / 2),
+      );
+      canvas.drawRRect(pillRect, Paint()..color = col);
+      tp.paint(canvas, Offset(c.dx + padX, pillTop + 2));
+    }
+  }
 }

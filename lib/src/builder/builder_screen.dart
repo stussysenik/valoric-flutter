@@ -12,6 +12,9 @@ import '../ai/cerebras_generator.dart';
 import '../ai/enhanced_mock_generator.dart';
 import '../ai/generator.dart';
 import '../emit/web_emit.dart';
+import '../realtime/presence.dart';
+import '../realtime/realtime_bus.dart';
+import '../realtime/simulator_transport.dart';
 import 'web_preview.dart';
 import '../eval/eval.dart';
 import '../eval/history.dart';
@@ -90,6 +93,13 @@ class _BuilderScreenState extends State<BuilderScreen> {
   final List<String> _importedJs = [];
   final List<String> _importedCss = [];
 
+  // --- Multiplayer presence -----------------------------------------------
+  // The realtime bus folds a transport's event stream into live presence. The
+  // offline [SimulatorTransport] is the default, so the canvas shows roaming
+  // ghost collaborators on day one with no backend — swap in a live transport
+  // (SSE) for production. The roster feeds the canvas presence overlay.
+  late final RealtimeBus _bus;
+
   // --- Chat conversation + brownfield diffing ---------------------------------
   // Every prompt and response goes into [_messages] so the chat panel can
   // render a full conversation. [_previousApp] is the last successfully
@@ -99,8 +109,22 @@ class _BuilderScreenState extends State<BuilderScreen> {
   NavDestination _navDestination = NavDestination.generate;
 
   @override
+  void initState() {
+    super.initState();
+    // Offline default: two ghosts roam the canvas so multiplayer is visible
+    // with no backend. The roster is a ValueNotifier the canvas listens to.
+    _bus = RealtimeBus(
+      transport: SimulatorTransport(ghostCount: 2, seed: 1),
+      localUserId: 'local-user',
+      localName: 'You',
+    );
+    _bus.start();
+  }
+
+  @override
   void dispose() {
     _promptController.dispose();
+    _bus.dispose();
     super.dispose();
   }
 
@@ -647,11 +671,16 @@ class _BuilderScreenState extends State<BuilderScreen> {
                               : _showWeb
                                   ? _buildWebPreview()
                                   : _showGraph
-                                      ? GraphCanvas(
-                                          selectedId: _selectedNodeId,
-                                          onSelectNode: (id) =>
-                                              setState(
-                                                  () => _selectedNodeId = id),
+                                      ? ValueListenableBuilder<
+                                          Map<String, Presence>>(
+                                          valueListenable: _bus.presences,
+                                          builder: (context, roster, _) =>
+                                              GraphCanvas(
+                                            selectedId: _selectedNodeId,
+                                            onSelectNode: (id) => setState(
+                                                () => _selectedNodeId = id),
+                                            presences: roster,
+                                          ),
                                         )
                                       : PreviewCanvas(
                                       device: _device,
