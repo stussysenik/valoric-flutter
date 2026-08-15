@@ -15,8 +15,9 @@ import 'package:valoric/src/ai/mock_generator.dart';
 
 void main() {
   // A document that passes Canonical.parse (valid JSON, no floats) but fails a
-  // parser gate — invalid measure token on the root stack. The cerebras loop must
-  // feed this refusal back and try again.
+  // parser gate — a bare `pad` at node level is an unknown key (style tokens
+  // belong under the nested `style` seat, not on the node directly). The
+  // cerebras loop must feed this refusal back and try again.
   const refusedDoc =
       '{"v":0,"cells":[],"edges":[],"root":{"id":"r","k":"stack","dir":"v",'
       '"pad":"NOT_A_MEASURE","gap":"within","kids":[]}}';
@@ -73,6 +74,59 @@ void main() {
     expect(generated.attempts, 1);
     expect(calls, 1);
     expect(generated.json, valid);
+  });
+
+  test('a truncated (FormatException) first output recovers on the second turn',
+      () async {
+    // The model hit max_tokens mid-string: an unbalanced, unterminated blob.
+    // _ensureRequiredKeys' jsonDecode throws FormatException — the loop must
+    // treat that as a recoverable correction turn, not an abort.
+    const truncated =
+        '{"v":0,"cells":[{"id":"a","ty":"str","init":"some long text that never '
+        'finishes...';
+    final generated = await gen(truncated).generate(Prompt('anything'));
+
+    expect(generated.attempts, 2);
+    expect(calls, 2);
+    expect(generated.json, recovery);
+  });
+
+  test('a brace-less (FormatException) first output recovers on the second turn',
+      () async {
+    // Pure prose, no JSON object at all. _extractObject throws FormatException,
+    // which the loop feeds back as "output a complete JSON document".
+    const prose = 'Sure! Here is the app you asked for:';
+    final generated = await gen(prose).generate(Prompt('anything'));
+
+    expect(generated.attempts, 2);
+    expect(calls, 2);
+    expect(generated.json, recovery);
+  });
+
+  test('the surfaced refusal reason names gate, path, and message', () async {
+    // All retries refuse with the *same* doc — the final GenerationException
+    // must carry the last refusal's (gate,path,msg) so a caller can diagnose
+    // the real grammar violation instead of a generic "did not pass".
+    final generated = CerebrasGenerator(
+      apiKey: 'test-key',
+      maxRetries: 3,
+      client: MockClient((_) async {
+        return http.Response.bytes(
+          envelopeBytes(refusedDoc),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    ).generate(Prompt('anything'));
+
+    try {
+      await generated;
+      fail('expected GenerationException');
+    } on GenerationException catch (e) {
+      expect(e.why, contains('g1Shape'));
+      expect(e.why, contains('root.pad'));
+      expect(e.why, contains('unknown key'));
+    }
   });
 
   test('exhausting every retry throws GenerationException', () async {
