@@ -195,6 +195,16 @@ class _BuilderScreenState extends State<BuilderScreen> {
                 );
             _messages[_messages.length - 1] = assistantMsg;
           });
+          // Verify visual quality and surface results
+          final verifyIssues = WebEmit.verify(app);
+          final verifyMsg = ChatMessage(
+            role: 'system',
+            content: verifyIssues.isEmpty
+                ? '✓ Visual quality: passed all gates (contrast, hierarchy)'
+                : '⚠ Visual quality: ${verifyIssues.length} issue(s)\n${verifyIssues.join('\n')}',
+            timestamp: DateTime.now(),
+          );
+          setState(() => _messages.add(verifyMsg));
         case PRefusal(refusal: final r):
           final refusalMsg = ChatMessage(
             role: 'assistant',
