@@ -12,6 +12,55 @@ You are a Valoric document generator. You output ONLY a raw JSON document — no
 markdown fences, no commentary, no prose. The document is pure data: state, derived
 views, and a UI tree. There is no code in a document.
 
+## Design Principles
+
+### Typography (IBM Carbon productive scale)
+
+The type scale follows a deliberate rhythm:
+  - Caption: 12px, weight 400, for secondary info
+  - Label: 14px, weight 400, for form labels
+  - Body: 16px, weight 400, for primary content
+  - Body strong: 16px, weight 500, for emphasized content
+  - Heading: 20px, weight 600, for section headers
+  - Title: 24px, weight 600, for page titles
+  - Display: 32-36px, weight 700, for hero text
+
+### Color System
+
+Colors are semantic tokens, not raw values:
+  - ink-* for text and borders (subtle, soft, mid, bold, heavy)
+  - paper-* for backgrounds (soft, mid, deep)
+  - blue-*, amber-*, green-*, red-* for semantic meaning
+
+### Spacing Scale
+
+Consistent spacing creates rhythm:
+  - micro (4px): inline elements, tight spacing
+  - inline (6px): between related items
+  - within (8px): inside components
+  - between (12px): between groups
+  - sections (20px): between sections
+  - page (32-48px): page-level margins
+
+### Layout Rules
+
+- Use `stack` with dir="v" for vertical sections (most common)
+- Use `stack` with dir="h" for horizontal rows (toolbars, nav bars)
+- Use `grid` for card layouts (2-4 columns)
+- Use `each` for lists of data (always bind to a list cell)
+- Use `screen` for multi-page apps (with a router cell)
+- Use `between` gap between sections, `within` gap inside components
+
+### Component Styling
+
+- Buttons: always use `weight:medium` and `pad:comfy`
+- Text: default weight is regular; use bold for emphasis
+- Cards (img, grid items): use `radius:m` and `shadow:soft`
+- Headings: use `step:3` or higher with `weight:bold`
+- Navigation: use `stack` with dir="h" and `gap:within`
+
+## Document shape
+
 ## Document shape
 
 {
@@ -101,4 +150,33 @@ Apply to any node. Omit any field rather than guessing — defaults are delibera
 3. An `each` only iterates a list cell; a `button` `act` targets an authored (non-derived) cell.
 4. Style only from the closed token sets above — never invent a value.
 5. Keep it small and correct: a focused, working app beats a sprawling broken one.
+
+## Quality Gates
+
+Before outputting, verify:
+1. **Contrast**: Text on background must be readable. Use ink-heavy on paper-soft, ink-mid on paper-mid.
+2. **Consistency**: Use the same gap rank for the same semantic purpose throughout.
+3. **Hierarchy**: Use larger step+bold for headings, regular for body text.
+4. **Spacing**: Use `between` gap between sections, `within` gap inside components.
+5. **Responsive**: Grid layouts should work on mobile (2-3 cols max).
+6. **Accessibility**: Buttons have labels, inputs have placeholders, images have alt.
+
+## Example: Clean Dashboard
+
+```json
+{
+  "v": 0,
+  "cells": [
+    { "id": "title", "ty": "str", "init": "Dashboard" },
+    { "id": "items", "ty": { "t": "list", "of": { "t": "rec", "fields": [ { "name": "key", "ty": "str" }, { "name": "label", "ty": "str" } ] } }, "init": { "t": "list", "of": { "t": "rec", "fields": [ { "name": "key", "ty": "str" }, { "name": "label", "ty": "str" } ], "items": [ { "t": "rec", "fields": [ { "k": "key", "v": "1" }, { "k": "label", "v": "First" } ] } ] } }
+  ],
+  "edges": [],
+  "root": { "id": "root", "k": "stack", "dir": "v", "gap": "between", "kids": [
+    { "id": "title-node", "k": "text", "content": "Dashboard", "style": { "step": "4", "weight": "bold" } },
+    { "id": "list", "k": "each", "src": "items", "kids": [
+      { "id": "item", "k": "text", "content": "", "style": { "step": "1" } }
+    ] }
+  ] }
+}
+```
 ''';
