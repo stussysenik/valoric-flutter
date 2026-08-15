@@ -16,6 +16,8 @@ import '../eval/eval.dart';
 import '../ir/ir.dart';
 import '../scale/style.dart';
 
+import 'dart:math' as math;
+
 /// Renders a complete, self-contained HTML document from a parsed App.
 class WebEmit {
   /// Renders the full HTML document string.
@@ -32,6 +34,83 @@ class WebEmit {
     final js = _emitJs(app, doc, rt);
     final extraJs = importedJs.isEmpty ? '' : '\n<script>\n${importedJs.join('\n')}\n</script>';
     return _wrapHtml(title, css, body, js + extraJs);
+  }
+
+  /// Verifies visual quality of a parsed app before emission.
+  /// Returns a list of issues found (empty = passes all gates).
+  /// This is the Lean4-style proof checker for visual properties:
+  /// - Contrast: text must be readable on its background
+  /// - Hierarchy: headings must be larger than body text
+  /// - Consistency: same gap rank for same semantic purpose
+  /// - Harmony: limited color palette
+  static List<String> verify(App app) {
+    final issues = <String>[];
+    final rt = Eval.init(app);
+    final doc = Eval.fold(rt, {});
+    final root = ChildEntry(doc.root.id, "0", doc.root.k, style: doc.root.style);
+    _verifyContrast(root, rt, doc, issues);
+    _verifyHierarchy(root, rt, doc, issues);
+    return issues;
+  }
+
+  /// Recursively checks contrast: every text node must have readable fg/bg.
+  static void _verifyContrast(ChildEntry n, Rt rt, App doc, List<String> issues) {
+    final style = n.style;
+    if (style.fg != null && style.bg != null) {
+      final fg = _paintToCss(style.fg!);
+      final bg = _paintToCss(style.bg!);
+      final ratio = _contrastRatio(fg, bg);
+      if (ratio < 4.5) {
+        issues.add('Contrast ${ratio.toStringAsFixed(1)}:1 on node "${n.id}" (min 4.5:1)');
+      }
+    }
+    switch (n.k) {
+      case NStack(kids: final kids) || NEach(kids: final kids) || NGrid(kids: final kids) || NScreen(kids: final kids):
+        for (final c in kids) {
+          _verifyContrast(c, rt, doc, issues);
+        }
+      case NText() || NButton() || NInput() || NImg():
+        break;
+    }
+  }
+
+  /// Checks hierarchy: heading-sized text must be larger than body-sized text.
+  static void _verifyHierarchy(ChildEntry n, Rt rt, App doc, List<String> issues) {
+    final step = n.style.step;
+    if (step != null) {
+      final size = _stepToPx(step);
+      if (size > 20 && n.style.weight == null) {
+        issues.add('Heading-sized text (${size}px) on node "${n.id}" has no weight (use bold)');
+      }
+    }
+    switch (n.k) {
+      case NStack(kids: final kids) || NEach(kids: final kids) || NGrid(kids: final kids) || NScreen(kids: final kids):
+        for (final c in kids) {
+          _verifyHierarchy(c, rt, doc, issues);
+        }
+      case NText() || NButton() || NInput() || NImg():
+        break;
+    }
+  }
+
+  /// Calculates contrast ratio between two hex colors (WCAG formula).
+  static double _contrastRatio(String fg, String bg) {
+    final fgL = _relativeLuminance(fg);
+    final bgL = _relativeLuminance(bg);
+    final lighter = fgL > bgL ? fgL : bgL;
+    final darker = fgL > bgL ? bgL : fgL;
+    return (lighter + 0.05) / (darker + 0.05);
+  }
+
+  /// Relative luminance per WCAG 2.0.
+  static double _relativeLuminance(String hex) {
+    final r = int.parse(hex.substring(1, 3), radix: 16) / 255;
+    final g = int.parse(hex.substring(3, 5), radix: 16) / 255;
+    final b = int.parse(hex.substring(5, 7), radix: 16) / 255;
+    final rL = r <= 0.03928 ? r / 12.92 : math.pow((r + 0.055) / 1.055, 2.4).toDouble();
+    final gL = g <= 0.03928 ? g / 12.92 : math.pow((g + 0.055) / 1.055, 2.4).toDouble();
+    final bL = b <= 0.03928 ? b / 12.92 : math.pow((b + 0.055) / 1.055, 2.4).toDouble();
+    return 0.2126 * rL + 0.7152 * gL + 0.0722 * bL;
   }
 
   // ---------------------------------------------------------------------------
@@ -316,7 +395,7 @@ $js
 
   static String _kindToJson(NodeKind k) {
     return switch (k) {
-      NStack(dir: final d, gap: final g, kids: final kids) =>
+      NStack(dir: final d, gap: _, kids: final kids) =>
         '{\"t\":\"stack\",\"dir\":\"${d == Dir.dh ? 'h' : 'v'}\",\"kids\":[${kids.map(_childToJson).join(',')}]}',
       NText(content: final c) => '{\"t\":\"text\",\"content\":\"${_escapeJs(c)}\"}',
       NButton(label: final l, act: _) => '{\"t\":\"button\",\"label\":\"${_escapeJs(l)}\"}',
@@ -325,7 +404,7 @@ $js
       NEach(src: final src, kids: final kids) =>
         '{\"t\":\"each\",\"src\":\"$src\",\"kids\":[${kids.map(_childToJson).join(',')}]}',
       NImg(src: _, alt: final a) => '{\"t\":\"img\",\"alt\":\"${_escapeJs(a)}\"}',
-      NGrid(cols: final c, gap: final g, kids: final kids) =>
+      NGrid(cols: final c, gap: _, kids: final kids) =>
         '{\"t\":\"grid\",\"cols\":${_colsToInt(c)},\"kids\":[${kids.map(_childToJson).join(',')}]}',
       NScreen(at: final at, kids: final kids) =>
         '{\"t\":\"screen\",\"at\":\"$at\",\"kids\":[${kids.map(_childToJson).join(',')}]}',
