@@ -1,0 +1,161 @@
+# Valoric for Flutter
+
+> The open-source substrate where invalid software is unrepresentable.
+
+**Core formula:** `state = fold(ledger)`. An `App` is immutable data; the runtime
+folds expression evaluation over it. No object holds hidden state. The canvas, the
+text, and the running app are projections of one artifact.
+
+This is a faithful port of a Haxe kernel (`kernel/ir/Ir.hx`, `kernel/scale/Scale.hx`,
+`kernel/eval/Eval.hx`). The closed algebras and sealed sums are the whole point —
+exhaustiveness *is* the compiler. A switch that forgets a case fails to compile, and
+that is the difference between a compiler and a generator.
+
+---
+
+## Architecture
+
+**Data flow (one direction, no shortcuts):**
+```
+natural language ──▶ Generator seam ──▶ IR JSON ──▶ parseApp (2 gates)
+                                                          │
+                                                   PApp ──┤── PRefusal
+                                                          ▼
+                                                   Eval.build (fold)
+                                                          ▼
+                                                   Emit → Flutter widgets
+```
+
+| Layer | Path | Role |
+|-------|------|------|
+| IR | `lib/src/ir/ir.dart` | Closed algebra: `Ty`, `Val`, `Expr`, `Fn`, `ActionData`, `NodeKind`, `App`, `Cell`, `EdgeData` |
+| Parser | `lib/src/ir/parse.dart` | Two-gate judge: `g1Shape` (shape) → `g2Graph` (graph). Returns `PApp` / `PRefusal` |
+| Canonical | `lib/src/canonical/` | Byte-stable JSON: integer-only ledger, UTF-8 byte-ordered keys, deterministic |
+| Scale | `lib/src/scale/` | Style algebra. `style.dart` = data surface (`Style` + sealed `Paint`); `scale.dart` = token tables / `cssOf` |
+| Eval | `lib/src/eval/eval.dart` | `state = fold(ledger)`. `Rt` runtime, `Eval.build`, `Write`, glitch-freedom via `evals` counter |
+| History | `lib/src/eval/history.dart` | `RtHistory` time-travel: `DevInitial / DevGenerated / DevPressed / DevEdited / DevTeleported` |
+| Emit | `lib/src/emit/emit.dart` | Flutter render target — folds the evaluated `App` into widgets |
+| AI | `lib/src/ai/` | `Generator` seam: `mock_generator` (default, offline) + `cerebras_generator` (live). `system_prompt.dart` = IR-grammar contract |
+| Builder | `lib/src/builder/` | Product surface: prompt rail, live preview, inspector, time-travel toolbar, content-edit scope |
+| IDE | `lib/src/builder/ide/` | Architecture graph canvas, command palette, properties panel, file tree |
+| Design | `lib/src/design/` | Switchable systems: native, minimal, token, IBM Carbon |
+| Wizard | `lib/src/wizard/` | Interview/onboarding flow |
+
+---
+
+## The IR algebra (the 9 node kinds)
+
+`NodeKind` is a sealed sum. Every kind says how a node behaves; `Role` says what
+semantic part it plays (`rHead/rSub/rBody/rNote/rNav/rItem/rMedia/rVal/rNone`).
+
+| Kind | Key fields | Purpose |
+|------|------------|---------|
+| `NStack` | `dir` (`dh`/`dv`), `gap` (`SpaceRank`), `kids` | Vertical/horizontal layout |
+| `NText` | `content` | Text |
+| `NButton` | `label`, `act` (`ActionData`) | Triggers an action |
+| `NInput` | `cell`, `placeholder` | Binds input to a cell |
+| `NEach` | `src` (list cell), `kids` | Reactive repeater — iterates a **list cell only** |
+| `NImg` | `src`, `alt` | Image |
+| `NGrid` | `cols` (`c2`/`c3`/`c4`/`c6`), `gap`, `kids` | Responsive card grid |
+| `NScreen` | `at` (TStr cell holding shown screen id), `kids` | Router — the only navigation primitive |
+
+`App = { v: 0, cells: Cell[], edges: EdgeData[], root: Node, clock: String? }`
+
+- A `Cell` states exactly one origin: an `init` value **or** a `from` expression — never both, never neither (gate 1 refuses).
+- `clock` is time-as-value: one TInt cell the **caller** pulses every delta. Time is a value the document names, never a service the runtime owns.
+- `EdgeData = { src, fn, dst, slot }` — the data-flow graph edges the evaluator folds over.
+
+**Style** (`Style`) is a struct of nullable, default-null fields — every field is
+optional so adding one never breaks old documents. Paint is a sealed sum
+(`PRole/PInk/PPaper/PBlue/PAmber/PGreen/PRed`), each variant carrying its own tone.
+All switches over these are exhaustive at compile time.
+
+---
+
+## Conventions (non-negotiable)
+
+1. **Closed algebras only.** New `Ty`/`Val`/`Expr`/`NodeKind`/`ActionData` cases go
+   in `ir.dart` as sealed-class variants. Every `switch` over them must stay exhaustive —
+   that exhaustiveness is the kernel's correctness guarantee. Never a raw `dynamic`
+   escape hatch.
+2. **Immutability.** `App`, nodes, cells, values — all immutable. The runtime returns
+   new copies; nothing mutates in place. `Write` is the only unit of change, and the
+   ledger folds over it.
+3. **Canonical JSON is integer-only and deterministic.** No floats ("float
+   unrepresentable in ledger v0"). Keys emitted in UTF-8 byte order. Two equal values
+   always serialize to the same bytes.
+4. **Generator seam is stateless + re-entrant.** `generate(prompt)` may be called many
+   times per session. `Prompt.prior` carries the previous IR JSON for iteration.
+   `GenerationException` is the typed failure — never string-match.
+5. **Time is a value, not a service.** The `clock` cell is pulsed by the caller; the
+   runtime never owns a timer.
+6. **Faithful port.** The Haxe kernel is the spec. When in doubt, mirror its structure.
+7. **No object holds hidden state.** `UI = f(state)`. Components dispatch intents and
+   render data; business logic lives in isolated, testable modules.
+
+---
+
+## Build & run
+
+```bash
+flutter run -d chrome                      # mock generator, offline, default
+flutter run -d chrome --dart-define=VALORIC_GENERATOR=cerebras \
+              --dart-define=CEREBRAS_API_KEY=...   # live LLM
+```
+
+The builder runs with **no network out of the box** — the mock generator is the
+default so the product demonstrates itself offline. The Cerebras key comes from
+`--dart-define`, never hardcoded.
+
+**Assets:** `assets/corpus/todos.json` is a compile-time const embed (via
+`scripts/embed_corpus.py`). On Flutter web, `rootBundle` truncates assets — the
+corpus is embedded as a const, not read at runtime. Don't change that.
+
+---
+
+## Testing
+
+```bash
+flutter test                 # full suite (59 tests, all green)
+flutter analyze              # must be 0 errors
+```
+
+- **Cheap signals first.** Unit + widget tests are the gate; no browser/E2E unless
+  the user explicitly asks. Prove a test is real by making it go red first.
+- **Lean4-verified testing is expensive** and only worth it when the spec is
+  rock-solid — don't reach for it on a moving target.
+- The Cerebras repair-loop test (`test/ai/cerebras_generator_test.dart`) uses a
+  `MockClient` (fake HTTP, no key, no network) — that's the pattern for testing the
+  live path deterministically.
+
+---
+
+## In-flight work (OpenSpec)
+
+Driven through `openspec/changes/`. Active changes:
+
+| Change | Status | Gap |
+|--------|--------|-----|
+| `builder-example-prompts` | **partial** | Tests exist; the feature (empty-state prompt chips + `onTry` callback) is **not built** |
+| `design-polish` | **partial** | Inspector readback, type hierarchy, chrome done; **preview motion** (`_LoadingStage` + `AnimatedSwitcher` crossfade) is **not built** |
+| `cerebras-repair-loop` | done | — |
+| `generated-app-design-system` | done | — |
+| `generated-app-library` | done | — |
+
+So the two real gaps are **example-prompt chips** and **preview crossfade motion**.
+Everything else in the active set is verified green.
+
+---
+
+## Key files
+
+- `lib/main.dart` — thin launch surface; generator selection via `--dart-define`
+- `lib/src/ir/ir.dart` — the algebra (read this first; everything else follows)
+- `lib/src/ir/parse.dart` — the two-gate judge
+- `lib/src/eval/eval.dart` — `Eval.build`, `Rt`, `Write`
+- `lib/src/emit/emit.dart` — the Flutter render target
+- `lib/src/ai/generator.dart` — the seam + `Prompt`/`Generated`/`GenerationException`
+- `lib/src/ai/system_prompt.dart` — the IR-grammar contract the model obeys
+- `lib/src/builder/builder_screen.dart` — orchestrator; owns generation + state
+- `lib/src/builder/preview_canvas.dart` — live preview; where motion + empty stage live
+- `lib/src/builder/inspector_panel.dart` — right rail; style-token readback

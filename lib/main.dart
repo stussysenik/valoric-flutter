@@ -8,13 +8,20 @@
 //   (nothing, or =mock)                       → offline mock, the default
 // so the builder runs with no network out of the box. The Cerebras key comes
 // from --dart-define=CEREBRAS_API_KEY=... (never hardcoded).
+//
+// The B2B surface (sign in → workspace dashboard → builder) wraps the builder.
+// Sign in provisions a workspace on the free tier; the dashboard is where teams
+// manage projects, seats, hosting, and plans. Everything is local-first — the
+// whole surface works offline.
 
 import 'package:flutter/material.dart';
 
-import 'src/builder/builder_screen.dart';
 import 'src/builder/app_theme.dart';
-import 'src/builder/home_screen.dart';
+import 'src/builder/builder_screen.dart';
 import 'src/builder/project_store.dart';
+import 'src/builder/saas/onboarding_screen.dart';
+import 'src/builder/saas/workspace_dashboard.dart';
+import 'src/builder/saas/workspace_store.dart';
 
 void main() {
   runApp(const ValoricRoot());
@@ -28,7 +35,24 @@ class ValoricRoot extends StatefulWidget {
 }
 
 class _ValoricRootState extends State<ValoricRoot> {
-  final _store = ProjectStore();
+  final _saasStore = SaasWorkspaceStore();
+  final _projectStore = ProjectStore();
+
+  @override
+  void initState() {
+    super.initState();
+    _saasStore.addListener(_onStoreChange);
+  }
+
+  @override
+  void dispose() {
+    _saasStore.removeListener(_onStoreChange);
+    super.dispose();
+  }
+
+  void _onStoreChange() {
+    if (mounted) setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -43,14 +67,18 @@ class _ValoricRootState extends State<ValoricRoot> {
       title: 'Valoric',
       debugShowCheckedModeBanner: false,
       theme: BuilderTheme.light,
-      home: HomeScreen(
-        key: ValueKey(generator),
-        generator: gen,
-        store: _store,
-      ),
+      home: _saasStore.isSignedIn
+          ? WorkspaceDashboard(
+              key: ValueKey('ws_${_saasStore.activeOrganization?.id}'),
+              saasStore: _saasStore,
+              projectStore: _projectStore,
+              generator: gen,
+            )
+          : OnboardingScreen(
+              key: const ValueKey('onboarding'),
+              store: _saasStore,
+              onComplete: _onStoreChange,
+            ),
     );
   }
 }
-
-// The preview canvas re-exports DeviceFrame; the screen re-exports the resolver.
-// Keep main.dart a thin launch surface — all chrome lives in lib/src/builder/.
