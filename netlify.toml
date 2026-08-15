@@ -1,0 +1,27 @@
+plugins = []
+headers = []
+redirects = []
+
+[functions]
+
+[functions."*"]
+
+[build]
+command = "flutter build web --release"
+publish = "build/web"
+publishOrigin = "config"
+
+[build.environment]
+FLUTTER_VERSION = "3.41.3"
+
+[build.processing]
+
+[build.processing.css]
+
+[build.processing.html]
+
+[build.processing.images]
+
+[build.processing.js]
+
+[build.services]
