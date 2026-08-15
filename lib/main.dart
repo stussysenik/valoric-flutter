@@ -12,13 +12,23 @@
 import 'package:flutter/material.dart';
 
 import 'src/builder/builder_screen.dart';
+import 'src/builder/app_theme.dart';
+import 'src/builder/home_screen.dart';
+import 'src/builder/project_store.dart';
 
 void main() {
   runApp(const ValoricRoot());
 }
 
-class ValoricRoot extends StatelessWidget {
+class ValoricRoot extends StatefulWidget {
   const ValoricRoot({super.key});
+
+  @override
+  State<ValoricRoot> createState() => _ValoricRootState();
+}
+
+class _ValoricRootState extends State<ValoricRoot> {
+  final _store = ProjectStore();
 
   @override
   Widget build(BuildContext context) {
@@ -27,13 +37,16 @@ class ValoricRoot extends StatelessWidget {
       'cerebras' => const String.fromEnvironment('CEREBRAS_API_KEY'),
       _ => '',
     };
+    final gen = resolveGenerator(cerebrasKey: cerebrasKey.isEmpty ? null : cerebrasKey);
 
     return MaterialApp(
-      title: 'Valoric Builder',
+      title: 'Valoric',
       debugShowCheckedModeBanner: false,
-      home: BuilderScreen(
+      theme: BuilderTheme.light,
+      home: HomeScreen(
         key: ValueKey(generator),
-        generator: resolveGenerator(cerebrasKey: cerebrasKey.isEmpty ? null : cerebrasKey),
+        generator: gen,
+        store: _store,
       ),
     );
   }

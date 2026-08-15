@@ -11,7 +11,9 @@ import 'package:flutter/material.dart';
 
 import '../../ai/generator.dart';
 import '../../eval/history.dart';
+import '../../realtime/realtime_bus.dart';
 import '../app_theme.dart';
+import '../realtime_hud.dart';
 import 'architecture_graph.dart';
 import 'graph_scope.dart';
 import 'valoric_graph.dart';
@@ -391,15 +393,18 @@ class _TimelineBody extends StatelessWidget {
   }
 }
 
-/// The thin bottom status bar. Left = selection label; right = runtime health.
+/// The thin bottom status bar. Left = selection label; right = runtime health
+/// + the multiplayer HUD (connection state + live collaborator count).
 class StatusBar extends StatelessWidget {
   final String? selectedNodeId;
   final int evalCount;
+  final RealtimeBus? bus;
 
   const StatusBar({
     super.key,
     required this.selectedNodeId,
     required this.evalCount,
+    this.bus,
   });
 
   @override
@@ -425,6 +430,10 @@ class StatusBar extends StatelessWidget {
           Text('$evalCount nodes',
               style: TextStyle(color: fgMuted, fontSize: 11)),
           const SizedBox(width: 16),
+          if (bus != null) ...[
+            RealtimeHud(bus: bus!),
+            const SizedBox(width: 16),
+          ],
           Icon(Icons.check_circle_outline, size: 11, color: BuilderTheme.green),
           const SizedBox(width: 4),
           Text('glitch-free',

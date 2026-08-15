@@ -4,6 +4,8 @@
 // document, and the generation status. The generator seam is injected so this
 // screen never knows or cares whether a document came from the mock or Cerebras.
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -77,6 +79,13 @@ class _BuilderScreenState extends State<BuilderScreen> {
   bool _showGraph = false;
   bool _showWeb = false;
 
+  // Visual mode (default) vs Code mode. Visual = the rendered app (Preview/Web).
+  // Code = the IR JSON source — editable, re-parsable. A clear, top-level split
+  // so the user always knows whether they're looking at the surface or the source.
+  bool _codeMode = false;
+  final TextEditingController _codeController = TextEditingController();
+  String? _codeError;
+
   // Content mode: the preview renders text nodes as inline-editable fields so
   // the user can rewrite the generated app's wording without touching layout.
   // Edits live in [_contentOverrides] (nodeId → text); the IR kernel is never
@@ -124,6 +133,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
   @override
   void dispose() {
     _promptController.dispose();
+    _codeController.dispose();
     _bus.dispose();
     super.dispose();
   }
@@ -631,6 +641,15 @@ class _BuilderScreenState extends State<BuilderScreen> {
                             _showWeb = v;
                             if (v) _showGraph = false;
                           }),
+                          codeMode: _codeMode,
+                          onToggleCodeMode: () {
+                            setState(() {
+                              _codeMode = !_codeMode;
+                              if (!_codeMode) {
+                                _codeError = null;
+                              }
+                            });
+                          },
                         ),
                         Expanded(
                           child: _navDestination == NavDestination.store
@@ -668,9 +687,11 @@ class _BuilderScreenState extends State<BuilderScreen> {
                                     setState(() => _messages.add(msg));
                                   },
                                 )
-                              : _showWeb
-                                  ? _buildWebPreview()
-                                  : _showGraph
+                              : _codeMode
+                                  ? _buildCodeEditor()
+                                  : _showWeb
+                                      ? _buildWebPreview()
+                                      : _showGraph
                                       ? ValueListenableBuilder<
                                           Map<String, Presence>>(
                                           valueListenable: _bus.presences,
@@ -752,6 +773,186 @@ class _BuilderScreenState extends State<BuilderScreen> {
     );
     return SplitWebPreview(html: html);
   }
+
+  /// Pretty-prints IR JSON for the code editor.
+  String _prettyPrintJson(String raw) {
+    try {
+      final parsed = jsonDecode(raw);
+      return const JsonEncoder.withIndent('  ').convert(parsed);
+    } catch (_) {
+      return raw;
+    }
+  }
+
+  /// Re-parses the code editor contents and applies them if valid.
+  void _applyCode() {
+    final text = _codeController.text.trim();
+    if (text.isEmpty) return;
+    final parsed = parseApp(text);
+    setState(() {
+      switch (parsed) {
+        case PApp(app: final app):
+          final initialRt = Eval.init(app);
+          _rawJson = text;
+          _parsed = PApp(app);
+          _previousApp = app;
+          _status = GenerationStatus.ready;
+          _codeError = null;
+          _rtHistory = RtHistory.initial(initialRt);
+          _messages.add(ChatMessage(
+            role: 'system',
+            content: 'Applied code changes \u2014 passed both gates',
+            timestamp: DateTime.now(),
+          ));
+        case PRefusal(refusal: final r):
+          _codeError = '${r.gate}: ${r.msg}';
+      }
+    });
+  }
+
+  /// Builds the code editor \u2014 the IR JSON source, editable, re-parsable.
+  Widget _buildCodeEditor() {
+    final raw = _rawJson ?? '';
+    if (_codeController.text.isEmpty && raw.isNotEmpty) {
+      _codeController.text = _prettyPrintJson(raw);
+    }
+    final fg = const Color(0xFFE5E5E8);
+    final fgMuted = const Color(0xFF8E8E99);
+    final accent = const Color(0xFF5C7CFF);
+    final errorColor = const Color(0xFFDC2626);
+    return Column(
+      children: [
+        // Toolbar
+        Container(
+          height: 36,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            color: const Color(0xFF1E1E2E),
+            border: Border(
+                bottom: BorderSide(color: const Color(0xFF2A2A3E))),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.data_object_outlined, size: 14, color: fgMuted),
+              const SizedBox(width: 6),
+              Text(
+                'IR Source',
+                style: TextStyle(
+                  color: fgMuted,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              Text(
+                ' \u2022 valoric.ir.json',
+                style: TextStyle(
+                  color: fg,
+                  fontSize: 11.5,
+                  fontFamily: 'monospace',
+                ),
+              ),
+              const Spacer(),
+              if (_codeError != null)
+                Text(
+                  _codeError!,
+                  style: TextStyle(
+                    color: errorColor,
+                    fontSize: 11,
+                  ),
+                ),
+              if (_codeError != null) const SizedBox(width: 8),
+              // Format button
+              InkWell(
+                onTap: () {
+                  try {
+                    final parsed = jsonDecode(_codeController.text);
+                    setState(() {
+                      _codeController.text =
+                          const JsonEncoder.withIndent('  ').convert(parsed);
+                      _codeError = null;
+                    });
+                  } catch (_) {
+                    setState(() => _codeError = 'Invalid JSON');
+                  }
+                },
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2A2A3E),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    'Format',
+                    style: TextStyle(
+                      color: fgMuted,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              // Apply button
+              InkWell(
+                onTap: _applyCode,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: accent,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: const Text(
+                    'Apply',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        // Editor
+        Expanded(
+          child: TextField(
+            controller: _codeController,
+            maxLines: null,
+            expands: true,
+            textAlignVertical: TextAlignVertical.top,
+            style: TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 12,
+              color: fg,
+              height: 1.5,
+            ),
+            decoration: InputDecoration(
+              fillColor: const Color(0xFF1E1E2E),
+              filled: true,
+              border: InputBorder.none,
+              contentPadding: const EdgeInsets.all(12),
+              hintText:
+                  '{\n  "v": 0,\n  "cells": [...],\n  "edges": [...],\n  "root": {...}\n}',
+              hintStyle: TextStyle(
+                fontFamily: 'monospace',
+                fontSize: 12,
+                color: fgMuted.withValues(alpha: 0.4),
+                height: 1.5,
+              ),
+            ),
+            onChanged: (_) {
+              if (_codeError != null) {
+                setState(() => _codeError = null);
+              }
+            },
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _OpenPaletteIntent extends Intent {
@@ -772,6 +973,8 @@ class _CenterTabStrip extends StatelessWidget {
   final ValueChanged<bool> onToggleWeb;
   final bool contentEdit;
   final ValueChanged<bool> onToggleContentEdit;
+  final bool codeMode;
+  final VoidCallback onToggleCodeMode;
   const _CenterTabStrip({
     required this.showGraph,
     required this.showWeb,
@@ -779,6 +982,8 @@ class _CenterTabStrip extends StatelessWidget {
     required this.onToggleWeb,
     required this.contentEdit,
     required this.onToggleContentEdit,
+    required this.codeMode,
+    required this.onToggleCodeMode,
   });
 
   @override
@@ -795,18 +1000,38 @@ class _CenterTabStrip extends StatelessWidget {
       ),
       child: Row(
         children: [
-          _chip('Preview', Icons.play_circle_outlined, !showGraph, fg, fgMuted, accent,
-              border, () => onToggle(false)),
-          _chip('Graph', Icons.hub_outlined, showGraph, fg, fgMuted, accent,
-              border, () => onToggle(true)),
-          _chip('Web', Icons.language_outlined, showWeb, fg, fgMuted, accent,
-              border, () => onToggleWeb(true)),
-          // Content mode: edit the generated app's wording in place. Only live
-          // in Preview — the graph projection has no text to edit.
-          if (!showGraph) ...[
+          // Visual mode: the rendered surface
+          _chip('Visual', Icons.visibility_outlined, !codeMode, fg, fgMuted, accent,
+              border, () {
+            if (codeMode) onToggleCodeMode();
+          }),
+          // Code mode: the IR source
+          _chip('Code', Icons.code_outlined, codeMode, fg, fgMuted, accent,
+              border, () {
+            if (!codeMode) onToggleCodeMode();
+          }),
+          // Visual sub-modes only
+          if (!codeMode) ...[
             const SizedBox(width: 8),
-            _chip('Content', Icons.text_fields, contentEdit, fg, fgMuted, accent,
-                border, () => onToggleContentEdit(!contentEdit)),
+            _chip('Preview', Icons.play_circle_outlined, !showGraph && !showWeb, fg, fgMuted, accent,
+                border, () {
+              onToggle(false);
+            }),
+            _chip('Graph', Icons.hub_outlined, showGraph, fg, fgMuted, accent,
+                border, () {
+              onToggle(true);
+            }),
+            _chip('Web', Icons.language_outlined, showWeb, fg, fgMuted, accent,
+                border, () {
+              onToggleWeb(true);
+            }),
+            // Content mode: edit the generated app's wording in place. Only live
+            // in Preview — the graph projection has no text to edit.
+            if (!showGraph && !showWeb) ...[
+              const SizedBox(width: 8),
+              _chip('Content', Icons.text_fields, contentEdit, fg, fgMuted, accent,
+                  border, () => onToggleContentEdit(!contentEdit)),
+            ],
           ],
         ],
       ),

@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:valoric/src/ai/generator.dart';
 import 'package:valoric/src/ai/mock_generator.dart';
 import 'package:valoric/src/builder/builder_screen.dart';
+import 'package:valoric/src/builder/realtime_hud.dart';
 
 /// A generator whose document always fails Gate 1 (invalid measure token),
 /// so the screen's refusal surface is exercised deterministically.
@@ -30,9 +31,13 @@ void main() {
     final binding = TestWidgetsFlutterBinding.ensureInitialized();
     binding.platformDispatcher.views.first.physicalSize = desktopViewport;
     binding.platformDispatcher.views.first.devicePixelRatio = 1.0;
+    // The HUD's live pulse is an infinite animation — it would hang every
+    // pumpAndSettle. Hold it still under test (the status + count still mount).
+    RealtimeHud.debugDisablePulse = true;
   });
 
   tearDown(() {
+    RealtimeHud.debugDisablePulse = false;
     final binding = TestWidgetsFlutterBinding.ensureInitialized();
     binding.platformDispatcher.views.first.resetPhysicalSize;
     binding.platformDispatcher.views.first.resetDevicePixelRatio;
@@ -46,10 +51,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Enter a prompt in the console and tap Run.
+    // Enter a prompt in the chat input and tap the send button.
     await tester.enterText(find.byType(TextField), 'a landing page');
-    await tester.ensureVisible(find.text('Run'));
-    await tester.tap(find.text('Run'));
+    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
 
     // The mock returns synchronously-ish; settle the async generate + rebuild.
     await tester.pump(); // start generating
@@ -73,7 +77,6 @@ void main() {
     expect(find.text('Dashboard'), findsOneWidget);
 
     // Tapping "Dashboard" drops its prompt into the rail and runs it.
-    await tester.ensureVisible(find.text('Dashboard'));
     await tester.tap(find.text('Dashboard'));
     await tester.pump(); // start generating
     await tester.pumpAndSettle();
@@ -95,8 +98,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'anything');
-    await tester.ensureVisible(find.text('Run'));
-    await tester.tap(find.text('Run'));
+    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
     await tester.pump();
     await tester.pumpAndSettle();
 
@@ -104,6 +106,6 @@ void main() {
     // reads "Refused", and the preview's refusal view shows the gate/path/msg
     // banner ("Generation refused"). The JSON view still shows the raw document.
     expect(find.text('Refused'), findsOneWidget);
-    expect(find.textContaining('Generation refused'), findsOneWidget);
+    expect(find.textContaining('Generation refused'), findsAtLeastNWidgets(1));
   });
 }

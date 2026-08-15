@@ -1,7 +1,10 @@
-// The live provider — Cerebras via its OpenAI-compatible chat API.
+// CEREBRAS API CREDENTIALS
 //
-// Flow: prompt → model → extract the outermost `{...}` → Canonical.parse → parseApp.
-// If parseApp refuses, the refusal (gate/path/msg) is fed back to the model as a
+// FUNCTIONALITY:
+//
+// 1. Flow: prompt → model → extract the outermost `{...}` → Canonical.parse → parseApp.
+//
+// 2. If parseApp refuses, the refusal (gate/path/msg) is fed back to the model as a
 // correction turn, bounded by [maxRetries]. The parser is the judge: every document
 // must pass both gates before it leaves this class, exactly like any other.
 
@@ -18,34 +21,34 @@ class CerebrasGenerator implements Generator {
   final String apiKey;
   final String baseUrl;
   final String model;
-  final int maxRetries;
-  final http.Client _client; // I would probably tend to forget this detail
+  final int maxRetries; // ??
+  final http.Client _client; // ??
 
   CerebrasGenerator({
     required this.apiKey,
     this.baseUrl = 'https://api.cerebras.ai/v1',
-    this.model = 'llama3.1-8b',
-    this.maxRetries = 3,
+    this.model = 'llama3.1-8b', // bruh
+    this.maxRetries = 3, // Effect.ts, Temporal, rigorous enough?
     http.Client? client,
   }) : _client = client ?? http.Client();
 
   @override
   Future<Generated> generate(Prompt prompt) async {
     final messages = [
-      {'role': 'system', 'content': kIrSystemPrompt},
-      {'role': 'user', 'content': prompt.text},
+      {'role': 'system', 'content': kIrSystemPrompt}, // What kind of generated output is this?
+      {'role': 'user', 'content': prompt.text}, // How about this?
     ];
 
     for (var attempt = 1; attempt <= maxRetries; attempt++) {
       final text = await _chat(messages);
       final json = _extractObject(text);
-      Canonical.parse(json); // throws CanonicalError if not canonical JSON
+      Canonical.parse(json); // throws CanonicalError if not "canonical" JSON
       final parsed = parseApp(json);
       switch (parsed) {
         case PApp():
           return Generated(json, attempts: attempt);
         case PRefusal(refusal: final r):
-          // Feed the precise refusal back as a correction turn.
+          // ?? - note: "feed the precise refusal back as a correction turn."
           messages.add({'role': 'assistant', 'content': text});
           messages.add({
             'role': 'user',

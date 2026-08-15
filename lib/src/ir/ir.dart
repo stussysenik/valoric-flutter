@@ -1429,3 +1429,9 @@ class Ir {
     return 0;
   }
 }
+
+/// Computed layout strategies for every node in the IR tree.
+class LayoutTree {
+  final Map<String, Map<String, String>> classes;
+  LayoutTree({required this.classes});
+}
