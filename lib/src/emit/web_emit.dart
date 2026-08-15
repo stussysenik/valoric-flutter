@@ -208,7 +208,8 @@ $js
         final gapPx = _gapToPx(g);
         final children =
             kids.map((e) => _emitEntry(e, rt, doc, scopeKey)).join('\n');
-        return '<div data-node="$sid" class="stack stack-$dir" style="gap:${gapPx}px;${_styleToCss(style)}">\n$children\n</div>';
+        final alignCss = style.align != null ? 'align-items:${_flexAlign(style.align!)};' : '';
+        return '<div data-node="$sid" class="stack stack-$dir" style="gap:${gapPx}px;${alignCss}${_styleToCss(style)}">\n$children\n</div>';
       case NText(content: final c):
         return '<p data-node="$sid" class="text" style="${_styleToCss(style)}">$c</p>';
       case NButton(label: final l, act: _):
@@ -233,7 +234,8 @@ $js
         final gapPx = _gapToPx(g);
         final children =
             kids.map((e) => _emitEntry(e, rt, doc, scopeKey)).join('\n');
-        return '<div data-node="$sid" class="grid" style="grid-template-columns:repeat($n,1fr);gap:${gapPx}px;${_styleToCss(style)}">\n$children\n</div>';
+        final alignCss = style.align != null ? 'align-items:${_gridAlign(style.align!)};' : '';
+        return '<div data-node="$sid" class="grid" style="grid-template-columns:repeat($n,1fr);gap:${gapPx}px;${alignCss}${_styleToCss(style)}">\n$children\n</div>';
       case NScreen(at: final at, kids: final kids):
         return _emitScreen(at, kids, rt, doc, sid, scopeKey);
     }
@@ -725,6 +727,22 @@ function renderChild(c,scopeKey){return renderNode(c,scopeKey);}
         Align.AlCenter => 'center',
         Align.AlEnd => 'right',
         Align.AlStretch => 'left',
+      };
+
+  /// Converts Style.align to flex align-items value.
+  static String _flexAlign(Align a) => switch (a) {
+        Align.AlStart => 'flex-start',
+        Align.AlCenter => 'center',
+        Align.AlEnd => 'flex-end',
+        Align.AlStretch => 'stretch',
+      };
+
+  /// Converts Style.align to grid align-items value.
+  static String _gridAlign(Align a) => switch (a) {
+        Align.AlStart => 'start',
+        Align.AlCenter => 'center',
+        Align.AlEnd => 'end',
+        Align.AlStretch => 'stretch',
       };
 
   static int _stepToPx(TypeStep s) => switch (s) {
