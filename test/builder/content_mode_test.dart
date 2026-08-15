@@ -25,7 +25,7 @@ String? _firstTextId(NodeKind k) => switch (k) {
             (r) => r != null,
             orElse: () => null,
           ),
-      NButton() || NInput() || NImg() => null,
+      NButton() || NInput() || NImg() || NPath() => null,
     };
 
 /// The content of the first [NText] in the tree (depth-first) — the immutability
@@ -35,7 +35,7 @@ String? _firstText(NodeKind k) => switch (k) {
       NStack(kids: final ks) || NEach(kids: final ks) || NGrid(kids: final ks) ||
       NScreen(kids: final ks) =>
         ks.map((e) => _firstText(e.k)).firstWhere((r) => r != null, orElse: () => null),
-      NButton() || NInput() || NImg() => null,
+      NButton() || NInput() || NImg() || NPath() => null,
     };
 
 void main() {

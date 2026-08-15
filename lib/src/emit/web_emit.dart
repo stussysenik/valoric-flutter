@@ -36,6 +36,33 @@ class WebEmit {
     return _wrapHtml(title, css, body, js + extraJs);
   }
 
+  /// Renders a standalone CSS file — the design tokens, base styles, and
+  /// component classes. This is the B2B design-handoff stylesheet: a developer
+  /// can drop it into any project and get the same visual system.
+  static String renderCss(App app) {
+    final rt = Eval.init(app);
+    final doc = Eval.fold(rt, {});
+    return _emitCss(doc);
+  }
+
+  /// Renders a standalone JS file — the minimal Eval runtime (state = fold)
+  /// that hydrates the generated HTML. Includes the IR structure, render
+  /// function, and action handlers (press, edit, rerender).
+  static String renderJs(App app) {
+    final rt = Eval.init(app);
+    final doc = Eval.fold(rt, {});
+    return _emitJs(app, doc, rt);
+  }
+
+  /// Renders all three targets at once — HTML, CSS, JS — as a named record.
+  /// The B2B design handoff: one call, three files, ready to ship.
+  static WebEmitOutput renderAll(App app) {
+    final html = render(app);
+    final css = renderCss(app);
+    final js = renderJs(app);
+    return WebEmitOutput(html: html, css: css, js: js);
+  }
+
   /// Verifies visual quality of a parsed app before emission.
   /// Returns a list of issues found (empty = passes all gates).
   /// This is the Lean4-style proof checker for visual properties:
@@ -69,7 +96,7 @@ class WebEmit {
         for (final c in kids) {
           _verifyContrast(c, rt, doc, issues);
         }
-      case NText() || NButton() || NInput() || NImg():
+      case NText() || NButton() || NInput() || NImg() || NPath():
         break;
     }
   }
@@ -88,7 +115,7 @@ class WebEmit {
         for (final c in kids) {
           _verifyHierarchy(c, rt, doc, issues);
         }
-      case NText() || NButton() || NInput() || NImg():
+      case NText() || NButton() || NInput() || NImg() || NPath():
         break;
     }
   }
@@ -224,6 +251,8 @@ $js
         return _emitEach(src, kids, rt, doc, sid);
       case NImg(src: _, alt: final a):
         return '<div data-node="$sid" class="card" style="display:flex;align-items:center;justify-content:center;min-height:120px;${_styleToCss(style)}">${a.isNotEmpty ? a : 'Image'}</div>';
+      case NPath(:final cmds):
+        return _emitPath(sid, cmds, style);
       case NGrid(cols: final c, gap: final g, kids: final kids):
         final n = switch (c) {
           Cols.c2 => 2,
@@ -410,11 +439,89 @@ $js
         '{\"t\":\"grid\",\"cols\":${_colsToInt(c)},\"kids\":[${kids.map(_childToJson).join(',')}]}',
       NScreen(at: final at, kids: final kids) =>
         '{\"t\":\"screen\",\"at\":\"$at\",\"kids\":[${kids.map(_childToJson).join(',')}]}',
+      NPath(:final cmds) =>
+        '{\"t\":\"path\",\"cmds\":[${cmds.map(_cmdToJson).join(',')}]}',
     };
   }
 
+  static String _cmdToJson(PathCmd c) => switch (c) {
+        PMoveTo(x: final x, y: final y) => '{\"t\":\"M\",\"x\":$x,\"y\":$y}',
+        PLineTo(x: final x, y: final y) => '{\"t\":\"L\",\"x\":$x,\"y\":$y}',
+        PCurveTo(x1: final x1, y1: final y1, x2: final x2, y2: final y2, x: final x, y: final y) =>
+          '{\"t\":\"C\",\"x1\":$x1,\"y1\":$y1,\"x2\":$x2,\"y2\":$y2,\"x\":$x,\"y\":$y}',
+        PQuadTo(x1: final x1, y1: final y1, x: final x, y: final y) =>
+          '{\"t\":\"Q\",\"x1\":$x1,\"y1\":$y1,\"x\":$x,\"y\":$y}',
+        PNurbs(pts: final pts, degree: final degree, knots: final knots) =>
+          '{\"t\":\"N\",\"pts\":[${pts.join(',')}],\"degree\":$degree,\"knots\":[${knots.join(',')}]}',
+        PClose() => '{\"t\":\"Z\"}',
+      };
+
   static String _childToJson(ChildEntry e) =>
       '{\"id\":\"${e.id}\",\"style\":\"${_escapeJs(_styleToCss(e.style))}\",\"k\":${_kindToJson(e.k)}}';
+
+  static String _emitPath(String sid, List<PathCmd> cmds, Style style) {
+    final d = _cmdsToSvgPath(cmds);
+    final fill = style.bg != null ? _paintToCss(style.bg!) : 'none';
+    final stroke = style.fg != null ? _paintToCss(style.fg!) : '#111118';
+    return '<svg data-node="$sid" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;${_styleToCss(style)}">'
+        '<path d="$d" fill="$fill" stroke="$stroke" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />'
+        '</svg>';
+  }
+
+  /// Converts path commands to an SVG path string. NURBS curves are evaluated
+  /// via De Boor and approximated as line segments.
+  static String _cmdsToSvgPath(List<PathCmd> cmds) {
+    final buf = StringBuffer();
+    const steps = 20;
+    for (final c in cmds) {
+      switch (c) {
+        case PMoveTo(x: final x, y: final y):
+          buf.write('M $x $y ');
+        case PLineTo(x: final x, y: final y):
+          buf.write('L $x $y ');
+        case PCurveTo(x1: final x1, y1: final y1, x2: final x2, y2: final y2, x: final x, y: final y):
+          buf.write('C $x1 $y1 $x2 $y2 $x $y ');
+        case PQuadTo(x1: final x1, y1: final y1, x: final x, y: final y):
+          buf.write('Q $x1 $y1 $x $y ');
+        case PNurbs(pts: final pts, degree: final degree, knots: final knots):
+          final n = pts.length ~/ 2;
+          if (n >= degree + 1 && knots.length >= n + degree + 1) {
+            final lastKnot = knots.last.toDouble() / 1000.0;
+            for (var i = 0; i <= steps; i++) {
+              final t = (i / steps) * lastKnot;
+              final x = _nurbsDeBoor(pts, degree, knots, t, 0);
+              final y = _nurbsDeBoor(pts, degree, knots, t, 1);
+              buf.write(i == 0 ? 'M $x $y ' : 'L $x $y ');
+            }
+          }
+        case PClose():
+          buf.write('Z ');
+      }
+    }
+    return buf.toString();
+  }
+
+  static double _nurbsDeBoor(List<int> pts, int degree, List<int> knots, double t, int coord) {
+    final n = pts.length ~/ 2;
+    var span = degree;
+    for (var i = degree; i < n; i++) {
+      if (t >= knots[i] / 1000.0) span = i;
+    }
+    final d = <double>[];
+    for (var j = 0; j <= degree; j++) {
+      final idx = span - degree + j;
+      d.add(idx >= 0 && idx < n ? pts[idx * 2 + coord].toDouble() : 0);
+    }
+    for (var r = 1; r <= degree; r++) {
+      for (var j = degree; j >= r; j--) {
+        final i = span - degree + j;
+        final denom = knots[i + degree - r + 1] - knots[i];
+        final alpha = denom == 0 ? 0.0 : (t - knots[i] / 1000.0) / (denom / 1000.0);
+        d[j] = (1.0 - alpha) * d[j - 1] + alpha * d[j];
+      }
+    }
+    return d[degree];
+  }
 
   static int _colsToInt(Cols c) => switch (c) {
         Cols.c2 => 2,
@@ -524,7 +631,7 @@ function renderChild(c,scopeKey){return renderNode(c,scopeKey);}
           for (final c in kids) {
             walk(c.k, c.id);
           }
-        case NText() || NInput() || NImg():
+        case NText() || NInput() || NImg() || NPath():
           break;
       }
     }
@@ -585,7 +692,7 @@ function renderChild(c,scopeKey){return renderNode(c,scopeKey);}
           for (final c in kids) {
             walk(c.k, c.id);
           }
-        case NText() || NButton() || NImg():
+        case NText() || NButton() || NImg() || NPath():
           break;
       }
     }
@@ -776,4 +883,14 @@ function renderChild(c,scopeKey){return renderNode(c,scopeKey);}
         SpaceRank.sections => 32,
         SpaceRank.page => 48,
       };
+}
+
+/// The three files a B2B design handoff emits. [html] is the self-contained
+/// document; [css] is the standalone stylesheet; [js] is the standalone
+/// runtime. Any of them can be dropped into an existing project.
+class WebEmitOutput {
+  final String html;
+  final String css;
+  final String js;
+  const WebEmitOutput({required this.html, required this.css, required this.js});
 }

@@ -59,9 +59,9 @@ void main() {
     await tester.pump(); // start generating
     await tester.pumpAndSettle();
 
-    // Status flipped to "Passed both gates" in the top bar, and the preview
+    // Status flipped to "Generated" in the top bar, and the preview
     // (default center tab) mounted a real app.
-    expect(find.text('Passed both gates'), findsOneWidget);
+    expect(find.text('Generated'), findsOneWidget);
     expect(find.text('No document yet.'), findsNothing);
   });
 
@@ -86,7 +86,7 @@ void main() {
     // and the preview rendered.
     final rail = tester.widget<TextField>(find.byType(TextField));
     expect(rail.controller!.text, 'an analytics dashboard');
-    expect(find.text('Passed both gates'), findsOneWidget);
+    expect(find.text('Generated'), findsOneWidget);
   });
 
   testWidgets('a refused document surfaces the refusal, not a blank', (tester) async {

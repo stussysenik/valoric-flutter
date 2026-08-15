@@ -743,7 +743,7 @@ class _CompilerPipelineView extends StatelessWidget {
         for (final k in kids) {
           count += _countNodeKind(k.k);
         }
-      case NText() || NButton() || NInput() || NImg():
+      case NText() || NButton() || NInput() || NImg() || NPath():
     }
     return count;
   }
@@ -759,7 +759,7 @@ class _CompilerPipelineView extends StatelessWidget {
         for (final c in kids) {
           count += _countNodeKind(c.k);
         }
-      case NText() || NButton() || NInput() || NImg():
+      case NText() || NButton() || NInput() || NImg() || NPath():
     }
     return count;
   }

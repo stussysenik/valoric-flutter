@@ -93,7 +93,7 @@ List<PaletteTarget> buildTargets({
           for (final c in kids) {
             walk(c.k);
           }
-        case NText() || NButton() || NInput() || NImg():
+        case NText() || NButton() || NInput() || NImg() || NPath():
           break;
       }
     }

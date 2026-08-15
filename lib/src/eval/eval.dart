@@ -176,7 +176,7 @@ class Eval {
         slots[seat(n.id, Slot.sText)] = c;
       case NButton(label: final l, act: _):
         slots[seat(n.id, Slot.sLabel)] = l;
-      case NInput() || NImg():
+      case NInput() || NImg() || NPath():
     }
   }
 
@@ -205,7 +205,7 @@ class Eval {
         slots[seat(e.id, Slot.sText)] = c;
       case NButton(label: final l, act: _):
         slots[seat(e.id, Slot.sLabel)] = l;
-      case NInput() || NImg():
+      case NInput() || NImg() || NPath():
     }
   }
 
@@ -359,7 +359,7 @@ class Eval {
         } on _RefusalException catch (e) {
           return SRefusal(e.refusal);
         }
-      case NStack() || NText() || NInput() || NEach() || NImg() || NGrid() || NScreen():
+      case NStack() || NText() || NInput() || NEach() || NImg() || NGrid() || NScreen() || NPath():
         return SRefusal(Refusal(Gate.g2Graph, rt.paths[nid]!,
             '"$nid" is ${_aKind(k)} node; only buttons press'));
     }
@@ -374,6 +374,7 @@ class Eval {
         NImg() => 'an image',
         NGrid() => 'a grid',
         NScreen() => 'a router',
+        NPath() => 'a path',
       };
 
   static Never _refuse(String path, String msg) =>
@@ -575,7 +576,7 @@ class Eval {
     switch (k) {
       case NInput(cell: final cell, placeholder: _):
         return pulse(rt, [Write(cell, VStr(text))]);
-      case NStack() || NText() || NButton() || NEach() || NImg() || NGrid() || NScreen():
+      case NStack() || NText() || NButton() || NEach() || NImg() || NGrid() || NScreen() || NPath():
         return SRefusal(Refusal(Gate.g2Graph, rt.paths[nid]!,
             '"$nid" is ${_aKind(k)} node; only inputs edit'));
     }
@@ -608,6 +609,7 @@ class Eval {
           NInput(cell, placeholder),
         NImg(src: final src, alt: final alt) =>
           NImg(src, txt.containsKey(id) ? txt[id]! : alt),
+        NPath(:final cmds) => NPath(cmds),
         NStack(dir: final dir, gap: final gap, kids: final kids) =>
           NStack(dir, gap, _foldKids(rt, kids, txt, item)),
         NGrid(cols: final cols, gap: final gap, kids: final kids) =>

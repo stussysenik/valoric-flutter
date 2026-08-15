@@ -92,7 +92,7 @@ void main() {
         NEach(kids: final ks) => ks,
         NGrid(kids: final ks) => ks,
         NScreen(kids: final ks) => ks,
-        NText() || NButton() || NInput() || NImg() => const <ChildEntry>[],
+        NText() || NButton() || NInput() || NImg() || NPath() => const <ChildEntry>[],
       };
       for (final child in kids) {
         if (child.k is NText && child.style.family == Family.FmSerif) {
@@ -123,7 +123,7 @@ void main() {
         NEach(kids: final ks) => ks,
         NGrid(kids: final ks) => ks,
         NScreen(kids: final ks) => ks,
-        NText() || NButton() || NInput() || NImg() => const <ChildEntry>[],
+        NText() || NButton() || NInput() || NImg() || NPath() => const <ChildEntry>[],
       };
       for (final child in kids) {
         walk(child.k);

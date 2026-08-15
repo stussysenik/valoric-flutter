@@ -10,6 +10,7 @@
 // Target; here the "target" is a Flutter widget tree.
 
 import 'package:flutter/material.dart' hide Align;
+import 'dart:ui' as ui;
 
 import '../builder/content_edit_scope.dart';
 import '../eval/eval.dart';
@@ -270,6 +271,8 @@ class Emit {
         return _each(rt, src, kids, step);
       case NImg(src: final s, alt: final a):
         return _img(s, a);
+      case NPath(:final cmds):
+        return _path(cmds, n.style, cfg);
       case NGrid(cols: final c, gap: final g, kids: final kids):
         return _grid(rt, kids, c, g, step, cfg);
       case NScreen(at: final at, kids: final kids):
@@ -386,6 +389,27 @@ class Emit {
                     color: Color(0xFF9CA3AF), fontSize: 12)),
           ],
         ],
+      ),
+    );
+  }
+
+  /// Renders a vector path using a CustomPainter. Supports moveTo, lineTo,
+  /// cubic/quadratic Bézier, and NURBS curves (De Boor evaluation). The path
+  /// is auto-scaled to fill its container while preserving aspect ratio.
+  static Widget _path(List<PathCmd> cmds, Style style, ParametricConfig cfg) {
+    return Padding(
+      padding: _pad(style, cfg),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final size = constraints.biggest.shortestSide;
+          return SizedBox(
+            width: size,
+            height: size,
+            child: CustomPaint(
+              painter: _PathPainter(cmds, style),
+            ),
+          );
+        },
       ),
     );
   }
@@ -766,11 +790,164 @@ double _radius(Radius r, [ParametricConfig cfg = const ParametricConfig()]) =>
         null => null,
       };
 
-  double? _letterSpacing(Style s) => switch (s.track) {
-        Track.TrTight => -0.5,
-        Track.TrSnug => -0.2,
-        Track.TrNormal => 0,
-        Track.TrLoose => 0.5,
-        null => null,
-      };
+double? _letterSpacing(Style s) => switch (s.track) {
+      Track.TrTight => -0.5,
+      Track.TrSnug => -0.2,
+      Track.TrNormal => 0,
+      Track.TrLoose => 0.5,
+      null => null,
+    };
+
+/// Custom painter for NPath — evaluates NURBS curves via De Boor and renders
+/// the full path (moveTo, lineTo, Bézier, NURBS) into a Flutter [Path].
+class _PathPainter extends CustomPainter {
+  final List<PathCmd> cmds;
+  final Style style;
+  _PathPainter(this.cmds, this.style);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = _buildPath(cmds, size);
+    final fillPaint = ui.Paint()
+      ..style = ui.PaintingStyle.fill
+      ..color = _paintColor(style.bg, const Color(0x1A000000));
+    if (style.bg != null) canvas.drawPath(path, fillPaint);
+    final strokePaint = ui.Paint()
+      ..style = ui.PaintingStyle.stroke
+      ..color = _paintColor(style.fg, const Color(0xFF111118))
+      ..strokeWidth = 2.0
+      ..strokeJoin = ui.StrokeJoin.round
+      ..strokeCap = ui.StrokeCap.round;
+    canvas.drawPath(path, strokePaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _PathPainter oldDelegate) =>
+      oldDelegate.cmds != cmds || oldDelegate.style != style;
+}
+
+/// Builds a Flutter [Path] from IR path commands, auto-scaled to [size].
+ui.Path _buildPath(List<PathCmd> cmds, Size size) {
+  final path = ui.Path();
+  // Compute bounding box for auto-scale.
+  var minX = double.infinity, minY = double.infinity;
+  var maxX = double.negativeInfinity, maxY = double.negativeInfinity;
+  for (final c in cmds) {
+    switch (c) {
+      case PMoveTo(x: final x, y: final y):
+        final dx = x.toDouble(), dy = y.toDouble();
+        if (dx < minX) minX = dx; if (dx > maxX) maxX = dx;
+        if (dy < minY) minY = dy; if (dy > maxY) maxY = dy;
+      case PLineTo(x: final x, y: final y):
+        final dx = x.toDouble(), dy = y.toDouble();
+        if (dx < minX) minX = dx; if (dx > maxX) maxX = dx;
+        if (dy < minY) minY = dy; if (dy > maxY) maxY = dy;
+      case PCurveTo(x1: final x1, y1: final y1, x2: final x2, y2: final y2, x: final x, y: final y):
+        for (final p in [x1.toDouble(), x2.toDouble(), x.toDouble()]) {
+          if (p < minX) minX = p; if (p > maxX) maxX = p;
+        }
+        for (final p in [y1.toDouble(), y2.toDouble(), y.toDouble()]) {
+          if (p < minY) minY = p; if (p > maxY) maxY = p;
+        }
+      case PQuadTo(x1: final x1, y1: final y1, x: final x, y: final y):
+        for (final p in [x1.toDouble(), x.toDouble()]) {
+          if (p < minX) minX = p; if (p > maxX) maxX = p;
+        }
+        for (final p in [y1.toDouble(), y.toDouble()]) {
+          if (p < minY) minY = p; if (p > maxY) maxY = p;
+        }
+      case PNurbs(pts: final pts):
+        for (var i = 0; i < pts.length; i += 2) {
+          final px = pts[i].toDouble(), py = pts[i + 1].toDouble();
+          if (px < minX) minX = px; if (px > maxX) maxX = px;
+          if (py < minY) minY = py; if (py > maxY) maxY = py;
+        }
+      case PClose():
+    }
+  }
+  if (minX == double.infinity) { minX = 0; minY = 0; maxX = 100; maxY = 100; }
+  final w = (maxX - minX).abs() < 1 ? 1.0 : maxX - minX;
+  final h = (maxY - minY).abs() < 1 ? 1.0 : maxY - minY;
+  final scale = size.width < size.height
+      ? size.width / w : size.height / h;
+  final ox = -minX * scale;
+  final oy = -minY * scale;
+  double sx(double x) => ox + x * scale;
+  double sy(double y) => oy + y * scale;
+
+  for (final c in cmds) {
+    switch (c) {
+      case PMoveTo(x: final x, y: final y):
+        path.moveTo(sx(x.toDouble()), sy(y.toDouble()));
+      case PLineTo(x: final x, y: final y):
+        path.lineTo(sx(x.toDouble()), sy(y.toDouble()));
+      case PCurveTo(x1: final x1, y1: final y1, x2: final x2, y2: final y2, x: final x, y: final y):
+        path.cubicTo(
+          sx(x1.toDouble()), sy(y1.toDouble()),
+          sx(x2.toDouble()), sy(y2.toDouble()),
+          sx(x.toDouble()), sy(y.toDouble()),
+        );
+      case PQuadTo(x1: final x1, y1: final y1, x: final x, y: final y):
+        path.quadraticBezierTo(
+          sx(x1.toDouble()), sy(y1.toDouble()),
+          sx(x.toDouble()), sy(y.toDouble()),
+        );
+      case PNurbs(pts: final pts, degree: final degree, knots: final knots):
+        _appendNurbs(path, pts, degree, knots, sx, sy);
+      case PClose():
+        path.close();
+    }
+  }
+  return path;
+}
+
+/// De Boor's algorithm: evaluates a NURBS curve at parameter t (0..1) and
+/// appends segments to the path. Knots are integer-scaled by 1000.
+void _appendNurbs(ui.Path path, List<int> pts, int degree, List<int> knots,
+    double Function(double) sx, double Function(double) sy) {
+  final n = pts.length ~/ 2;
+  if (n < degree + 1 || knots.length < n + degree + 1) return;
+  final lastKnot = knots.last.toDouble() / 1000.0;
+  const steps = 20;
+  for (var i = 0; i <= steps; i++) {
+    final t = (i / steps) * lastKnot;
+    final x = _deBoor(pts, degree, knots, t, 0);
+    final y = _deBoor(pts, degree, knots, t, 1);
+    if (i == 0) {
+      path.moveTo(sx(x), sy(y));
+    } else {
+      path.lineTo(sx(x), sy(y));
+    }
+  }
+}
+
+double _deBoor(List<int> pts, int degree, List<int> knots, double t, int coord) {
+  final n = pts.length ~/ 2;
+  // Find the knot span.
+  var span = degree;
+  for (var i = degree; i < n; i++) {
+    if (t >= knots[i] / 1000.0) span = i;
+  }
+  // Initialize d.
+  final d = <double>[];
+  for (var j = 0; j <= degree; j++) {
+    final idx = (span - degree + j);
+    if (idx >= 0 && idx < n) {
+      d.add(pts[idx * 2 + coord].toDouble());
+    } else {
+      d.add(0);
+    }
+  }
+  // De Boor recursion.
+  for (var r = 1; r <= degree; r++) {
+    for (var j = degree; j >= r; j--) {
+      final i = span - degree + j;
+      final denom = (knots[i + degree - r + 1] - knots[i]);
+      final alpha = denom == 0 ? 0.0 :
+          (t - knots[i] / 1000.0) / (denom / 1000.0);
+      d[j] = (1.0 - alpha) * d[j - 1] + alpha * d[j];
+    }
+  }
+  return d[degree];
+}
 

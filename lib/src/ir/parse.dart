@@ -998,7 +998,7 @@ void _walkRouters(NodeKind k, String path, List<_Router> out,
       for (var i = 0; i < kids.length; i++) {
         _walkRouters(kids[i].k, '\$path.kids[$i]', out, inRouter, inEach);
       }
-    case NText() || NButton() || NInput() || NImg():
+    case NText() || NButton() || NInput() || NImg() || NPath():
   }
 }
 
@@ -1035,7 +1035,7 @@ void _routes(NodeKind k, String path, List<_Router> rs) {
       for (var i = 0; i < kids.length; i++) {
         _routes(kids[i].k, '\$path.kids[$i]', rs);
       }
-    case NText() || NInput() || NImg():
+    case NText() || NInput() || NImg() || NPath():
   }
 }
 
@@ -1047,7 +1047,7 @@ void _applies(NodeKind k, Style s, String path) {
       case NStack():
         _g2('\$path.style.fg',
             'a stack bears no type; fg belongs to text-bearing nodes (text, button, input)');
-      case NText() || NButton() || NInput():
+      case NText() || NButton() || NInput() || NPath():
         {} // text-bearing nodes may carry a fg
       case NEach():
         _g2('\$path.style.fg',
@@ -1082,6 +1082,9 @@ void _applies(NodeKind k, Style s, String path) {
       case NImg():
         _g2('\$path.style.motion',
             'an image has no state flips; motion belongs to interactive nodes (button, input)');
+      case NPath():
+        _g2('\$path.style.motion',
+            'a path has no state flips; motion belongs to interactive nodes (button, input)');
       case NScreen():
         _g2('\$path.style.motion',
             'a router has no state flips; motion belongs to interactive nodes (button, input)');
@@ -1092,7 +1095,7 @@ void _applies(NodeKind k, Style s, String path) {
       case NStack():
         _g2('\$path.style.step',
             'a stack bears no type; steps belong to text-bearing nodes (text, button, input)');
-      case NText() || NButton() || NInput():
+      case NText() || NButton() || NInput() || NPath():
         {} // text-bearing nodes may carry a step
       case NEach():
         _g2('\$path.style.step',
@@ -1129,7 +1132,7 @@ void _index(Node n, Map<String, NodeKind> kinds) {
       for (final kid in kids) {
         _indexEntry(kid, kinds);
       }
-    case NText() || NButton() || NInput() || NImg():
+    case NText() || NButton() || NInput() || NImg() || NPath():
   }
 }
 
@@ -1152,7 +1155,7 @@ void _indexEntry(ChildEntry e, Map<String, NodeKind> kinds) {
       for (final kid in kids) {
         _indexEntry(kid, kinds);
       }
-    case NText() || NButton() || NInput() || NImg():
+    case NText() || NButton() || NInput() || NImg() || NPath():
   }
 }
 
@@ -1174,7 +1177,7 @@ void _indexInsideEach(Node n, Map<String, bool> inEach, bool inside) {
       for (final kid in kids) {
         _indexInsideEachEntry(kid, inEach, inside);
       }
-    case NText() || NButton() || NInput() || NImg():
+    case NText() || NButton() || NInput() || NImg() || NPath():
   }
 }
 
@@ -1197,7 +1200,7 @@ void _indexInsideEachEntry(ChildEntry e, Map<String, bool> inEach, bool inside) 
       for (final kid in kids) {
         _indexInsideEachEntry(kid, inEach, inside);
       }
-    case NText() || NButton() || NInput() || NImg():
+    case NText() || NButton() || NInput() || NImg() || NPath():
   }
 }
 
@@ -1210,6 +1213,8 @@ void _check(Node n, String path, Map<String, bool> seen, Map<String, Ty> cellTy,
         _checkEntry(kids[i], '\$path.kids[$i]', seen, cellTy, derived);
       }
     case NText():
+      _dup(n, path, seen);
+    case NPath():
       _dup(n, path, seen);
     case NButton(act: final act):
       _actTypes(act, path, cellTy, derived);
@@ -1266,6 +1271,9 @@ void _checkEntry(ChildEntry e, String path, Map<String, bool> seen,
         _checkEntry(kids[i], '\$path.kids[$i]', seen, cellTy, derived);
       }
     case NText():
+      // No action seat.
+      break;
+    case NPath():
       // No action seat.
       break;
     case NButton(act: final act):

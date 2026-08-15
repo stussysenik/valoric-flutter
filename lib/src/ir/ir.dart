@@ -383,6 +383,73 @@ class NScreen extends NodeKind {
   const NScreen(this.at, this.kids);
 }
 
+/// A vector path — the geometry primitive for precision design. Built from a
+/// sequence of path commands (moveTo, lineTo, curveTo, NURBS) that reference
+/// integer lattice coordinates. NURBS curves are stored as control points +
+/// degree + integer-scaled knot vector; evaluation (De Boor) happens at render
+/// time in the emit target. This is the substrate for linear interpolation and
+/// NURBS geometry: a path can animate its control points via cells, and the
+/// emit target evaluates the curve at any precision.
+class NPath extends NodeKind {
+  final List<PathCmd> cmds;
+  const NPath(this.cmds);
+}
+
+/// One command in a vector path. Coordinates are lattice-quantised integers;
+/// the emit target scales them to device space. Closed-algebra: every switch
+/// over PathCmd is exhaustive at compile time.
+sealed class PathCmd {
+  const PathCmd();
+}
+
+class PMoveTo extends PathCmd {
+  final int x;
+  final int y;
+  const PMoveTo(this.x, this.y);
+}
+
+class PLineTo extends PathCmd {
+  final int x;
+  final int y;
+  const PLineTo(this.x, this.y);
+}
+
+/// Cubic Bézier curve: two control points + end point.
+class PCurveTo extends PathCmd {
+  final int x1;
+  final int y1;
+  final int x2;
+  final int y2;
+  final int x;
+  final int y;
+  const PCurveTo(this.x1, this.y1, this.x2, this.y2, this.x, this.y);
+}
+
+/// Quadratic Bézier curve: one control point + end point.
+class PQuadTo extends PathCmd {
+  final int x1;
+  final int y1;
+  final int x;
+  final int y;
+  const PQuadTo(this.x1, this.y1, this.x, this.y);
+}
+
+/// NURBS curve segment. Control points are (x, y) integer pairs; [degree] is
+/// the curve degree (2 = quadratic, 3 = cubic); [knots] is the knot vector
+/// scaled by 1000 (so 0–1000 represents the 0.0–1.0 parameter range). De Boor's
+/// algorithm evaluates at render time.
+class PNurbs extends PathCmd {
+  final List<int> pts; // flat: [x0,y0, x1,y1, ...]
+  final int degree;
+  final List<int> knots; // scaled by 1000
+  const PNurbs(this.pts, this.degree, this.knots);
+}
+
+/// Close the current sub-path.
+class PClose extends PathCmd {
+  const PClose();
+}
+
 // A cell states exactly one origin: an init value written into the document, or
 // an expression it is derived from. Both seats are nullable and gate 1 refuses
 // both together and neither at all.
@@ -895,6 +962,7 @@ class Ir {
         (NImg(), _) => false,
         (NGrid(), _) => false,
         (NScreen(), _) => false,
+        (NPath(), _) => false,
       };
 
   static String kindName(NodeKind k) => switch (k) {
@@ -906,6 +974,7 @@ class Ir {
         NImg() => 'img',
         NGrid() => 'grid',
         NScreen() => 'screen',
+        NPath() => 'path',
       };
 
   // The first string a document says, in document order — what a rendering names
@@ -924,7 +993,7 @@ class Ir {
           if (t != null && t.isNotEmpty) return t;
         }
         return null;
-      case NButton() || NInput() || NImg():
+      case NButton() || NInput() || NImg() || NPath():
         return null;
     }
   }
@@ -1370,6 +1439,18 @@ class Ir {
         AMove() => a,
       };
 
+  /// Deep-copies a path command. NURBS payloads are copied (pts, degree, knots).
+  static PathCmd copyCmd(PathCmd c) => switch (c) {
+        PMoveTo(:final x, :final y) => PMoveTo(x, y),
+        PLineTo(:final x, :final y) => PLineTo(x, y),
+        PCurveTo(:final x1, :final y1, :final x2, :final y2, :final x, :final y) =>
+          PCurveTo(x1, y1, x2, y2, x, y),
+        PQuadTo(:final x1, :final y1, :final x, :final y) => PQuadTo(x1, y1, x, y),
+        PNurbs(:final pts, :final degree, :final knots) =>
+          PNurbs([...pts], degree, [...knots]),
+        PClose() => const PClose(),
+      };
+
   static NodeKind copyKind(NodeKind k) => switch (k) {
         NStack(:final dir, :final gap, :final kids) =>
           NStack(dir, gap, kids.map(copyEntry).toList()),
@@ -1383,6 +1464,7 @@ class Ir {
           NGrid(cols, gap, kids.map(copyEntry).toList()),
         NScreen(:final at, :final kids) =>
           NScreen(at, kids.map(copyEntry).toList()),
+        NPath(:final cmds) => NPath([for (final c in cmds) copyCmd(c)]),
       };
 
   static ChildEntry copyEntry(ChildEntry e) => ChildEntry(e.id, e.pos,
@@ -1405,7 +1487,7 @@ class Ir {
             out.add(c.id);
             walk(c.k);
           }
-        case NText() || NButton() || NInput() || NImg():
+        case NText() || NButton() || NInput() || NImg() || NPath():
           break;
       }
     }
