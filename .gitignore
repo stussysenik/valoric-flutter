@@ -34,6 +34,10 @@ migrate_working_dir/
 !/build/web/
 /coverage/
 
+# Node / JS tooling
+node_modules/
+package-lock.json
+
 # Symbolication related
 app.*.symbols
 
