@@ -11,4 +11,8 @@ one artifact.
 flutter run -d chrome
 ```
 
+``bash
+flutter run -d web-server
+```
+
 Then open the printed `http://localhost:<port>` URL.

@@ -1,8 +1,8 @@
 ## 1. Preview motion
 
-- [ ] 1.1 Add a `_LoadingStage` widget (pulsing accent indicator) to preview_canvas.dart
-- [ ] 1.2 Wrap the preview stage in an `AnimatedSwitcher` (fade + slight scale, ~250ms) keyed on the rendered document instance, so regenerations crossfade and first-gen/status-only changes do not
-- [ ] 1.3 Add a widget test: regenerate triggers the crossfade (AnimatedSwitcher present), first generation shows no prior, loading state shows while generating
+- [x] 1.1 Add a `_LoadingStage` widget (pulsing accent indicator) to preview_canvas.dart
+- [x] 1.2 Wrap the preview stage in an `AnimatedSwitcher` (fade + slight scale, ~250ms) keyed on the rendered document instance, so regenerations crossfade and first-gen/status-only changes do not
+- [x] 1.3 Add a widget test: regenerate triggers the crossfade (AnimatedSwitcher present), first generation shows no prior, loading state shows while generating
 
 ## 2. Inspector style-token readback
 

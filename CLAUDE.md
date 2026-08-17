@@ -136,14 +136,13 @@ Driven through `openspec/changes/`. Active changes:
 
 | Change | Status | Gap |
 |--------|--------|-----|
-| `builder-example-prompts` | **partial** | Tests exist; the feature (empty-state prompt chips + `onTry` callback) is **not built** |
-| `design-polish` | **partial** | Inspector readback, type hierarchy, chrome done; **preview motion** (`_LoadingStage` + `AnimatedSwitcher` crossfade) is **not built** |
+| `builder-example-prompts` | **done** | Empty-state prompt chips + `onTry` callback built and tested |
+| `design-polish` | **done** | Preview motion, inspector readback, type hierarchy, chrome all built and tested |
 | `cerebras-repair-loop` | done | — |
 | `generated-app-design-system` | done | — |
 | `generated-app-library` | done | — |
 
-So the two real gaps are **example-prompt chips** and **preview crossfade motion**.
-Everything else in the active set is verified green.
+All active changes are verified green. No remaining gaps in the active set.
 
 ---
 

@@ -21,15 +21,15 @@ enum NavDestination { home, projects, generate, history, store, settings, docs }
 
 class NavSidebar extends StatelessWidget {
   final String? selectedNodeId;
-  final ValueChanged<String?> onSelectNode;
+  final ValueChanged<String?>? onSelectNode;
   final NavDestination activeDestination;
   final ValueChanged<NavDestination> onNavigate;
   final bool showFileTree;
 
   const NavSidebar({
     super.key,
-    required this.selectedNodeId,
-    required this.onSelectNode,
+    this.selectedNodeId,
+    this.onSelectNode,
     required this.activeDestination,
     required this.onNavigate,
     this.showFileTree = true,
@@ -149,7 +149,7 @@ class NavSidebar extends StatelessWidget {
             Expanded(
               child: FileTree(
                 selectedNodeId: selectedNodeId,
-                onSelectNode: onSelectNode,
+                onSelectNode: onSelectNode ?? (_) {},
               ),
             ),
           ] else

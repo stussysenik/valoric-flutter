@@ -9,4 +9,4 @@
 // dependency and keeps the seam isolated.
 
 export 'persistence_interface.dart';
-export 'persistence_web.dart' if (dart.library.html) 'persistence_stub.dart';
+export 'persistence_stub.dart' if (dart.library.html) 'persistence_web.dart';

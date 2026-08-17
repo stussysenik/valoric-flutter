@@ -9,7 +9,8 @@
 import 'package:flutter/material.dart';
 
 import '../app_theme.dart';
-import 'workspace_store.dart';
+import 'plans.dart';
+import 'workspace_store_stub.dart' if (dart.library.html) 'workspace_store.dart';
 
 class OnboardingScreen extends StatefulWidget {
   final SaasWorkspaceStore store;
@@ -25,13 +26,14 @@ class OnboardingScreen extends StatefulWidget {
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-enum _Step { account, workspace }
+enum _Step { account, plan, workspace }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
   _Step _step = _Step.account;
   final _emailController = TextEditingController();
   final _nameController = TextEditingController();
   final _orgController = TextEditingController();
+  String _selectedPlanId = PlanCatalog.freeId;
   String? _error;
 
   @override
@@ -69,8 +71,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     widget.store.signIn(email: email, name: name);
     setState(() {
       _error = null;
-      _step = _Step.workspace;
-      _orgController.text = "$name's team";
+      _step = _Step.plan;
     });
   }
 
@@ -81,6 +82,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       return;
     }
     widget.store.createOrganization(name: name);
+    // Apply the selected plan (Free is the default; upgrades are instant in prototype).
+    if (_selectedPlanId != PlanCatalog.freeId) {
+      widget.store.upgradeTo(_selectedPlanId);
+    }
     widget.onComplete();
   }
 
@@ -95,11 +100,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return Scaffold(
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
+          constraints: const BoxConstraints(maxWidth: 460),
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: switch (_step) {
               _Step.account => _accountStep(fg, fgMuted, fgFaint, border, panelRaised),
+              _Step.plan => _planStep(fg, fgMuted, fgFaint, border, panelRaised),
               _Step.workspace =>
                 _workspaceStep(fg, fgMuted, fgFaint, border, panelRaised),
             },
@@ -138,6 +144,122 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
         ],
       );
+
+  Widget _planStep(Color fg, Color fgMuted, Color fgFaint, Color border,
+          Color panelRaised) =>
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Choose your plan',
+              style: TextStyle(
+                  color: fg, fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
+          const SizedBox(height: 6),
+          Text('Start free, upgrade anytime. Your workspace gets the plan\'s features.',
+              style: TextStyle(color: fgFaint, fontSize: 13)),
+          const SizedBox(height: 20),
+          for (final plan in PlanCatalog.tiers)
+            if (plan.id != PlanCatalog.managedId) // Managed is contact-sales only
+              _planOption(plan, fg, fgMuted, fgFaint, border, panelRaised),
+          const SizedBox(height: 24),
+          FilledButton(
+            onPressed: () => setState(() {
+              _error = null;
+              _step = _Step.workspace;
+              _orgController.text =
+                  "${_nameController.text.trim().isEmpty ? 'My' : _nameController.text.trim()}'s team";
+            }),
+            style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 12)),
+            child: const Text('Continue'),
+          ),
+        ],
+      );
+
+  Widget _planOption(Plan plan, Color fg, Color fgMuted, Color fgFaint,
+      Color border, Color panelRaised) {
+    final selected = _selectedPlanId == plan.id;
+    final isPopular = plan.id == PlanCatalog.proId;
+    final price = plan.isCustom ? 'Custom' : '\$${plan.priceMonthly}';
+    final period = plan.isCustom ? '' : '/seat/mo';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => setState(() => _selectedPlanId = plan.id),
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: selected ? BuilderTheme.accent : border,
+                width: selected ? 2 : 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  selected ? Icons.radio_button_checked : Icons.radio_button_off,
+                  size: 18,
+                  color: selected ? BuilderTheme.accent : fgFaint,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text(plan.name,
+                              style: TextStyle(
+                                  color: fg,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600)),
+                          if (isPopular) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 5, vertical: 1),
+                              decoration: BoxDecoration(
+                                color: BuilderTheme.accent.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(3),
+                              ),
+                              child: Text('Popular',
+                                  style: TextStyle(
+                                      color: BuilderTheme.accent,
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w600)),
+                            ),
+                          ],
+                        ],
+                      ),
+                      Text(plan.tagline,
+                          style: TextStyle(color: fgFaint, fontSize: 11)),
+                    ],
+                  ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(price,
+                        style: TextStyle(
+                            color: fg,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700)),
+                    if (period.isNotEmpty)
+                      Text(period,
+                          style: TextStyle(color: fgFaint, fontSize: 10)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _workspaceStep(Color fg, Color fgMuted, Color fgFaint, Color border,
           Color panelRaised) =>

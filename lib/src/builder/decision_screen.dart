@@ -16,7 +16,8 @@ import '../wizard/interview_wizard.dart';
 import 'app_theme.dart';
 import 'builder_screen.dart';
 import 'custom_prompt_screen.dart';
-import 'saas/workspace_store.dart';
+import 'project_store.dart';
+import 'saas/workspace_store_stub.dart' if (dart.library.html) 'saas/workspace_store.dart';
 
 /// The two ways to describe an app. This is the decision tree — the parent
 /// navigation switches between these two modes.
@@ -30,12 +31,16 @@ class DecisionScreen extends StatefulWidget {
   final Generator generator;
   final String projectName;
   final SaasWorkspaceStore saasStore;
+  final String? saasProjectId;
+  final ProjectStore? projectStore;
 
   const DecisionScreen({
     super.key,
     required this.generator,
     required this.projectName,
     required this.saasStore,
+    this.saasProjectId,
+    this.projectStore,
   });
 
   @override
@@ -46,7 +51,8 @@ class _DecisionScreenState extends State<DecisionScreen> {
   DescribeMode _mode = DescribeMode.interview;
 
   void _onGenerate(String prompt) {
-    // Navigate to the BuilderScreen with the generated prompt
+    // Navigate to the BuilderScreen with the generated prompt + SaaS context
+    // so generation can link the IR back to the SaaS project and track outputs.
     Navigator.of(context).pushReplacement<void, void>(
       MaterialPageRoute<void>(
         builder: (_) => BuilderScreen(
@@ -54,6 +60,8 @@ class _DecisionScreenState extends State<DecisionScreen> {
           initialPrompt: prompt,
           projectName: widget.projectName,
           saasStore: widget.saasStore,
+          saasProjectId: widget.saasProjectId,
+          projectStore: widget.projectStore,
         ),
       ),
     );

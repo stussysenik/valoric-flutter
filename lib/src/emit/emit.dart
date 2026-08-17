@@ -362,7 +362,10 @@ class Emit {
     };
     for (final e in kids) {
       if (e.id == cur) {
-        return node(rt, Node(e.id, e.k, style: e.style, role: e.role), step);
+        return _AnimatedScreen(
+          screenId: cur,
+          child: node(rt, Node(e.id, e.k, style: e.style, role: e.role), step),
+        );
       }
     }
     return const SizedBox.shrink();
@@ -949,5 +952,72 @@ double _deBoor(List<int> pts, int degree, List<int> knots, double t, int coord) 
     }
   }
   return d[degree];
+}
+
+/// Page transition animation for [NScreen]. When the selected screen changes,
+/// the old content fades out and the new content fades in with a subtle slide —
+/// the smooth navigation that makes multi-screen generated apps feel polished.
+class _AnimatedScreen extends StatefulWidget {
+  final String screenId;
+  final Widget child;
+
+  const _AnimatedScreen({required this.screenId, required this.child});
+
+  @override
+  State<_AnimatedScreen> createState() => _AnimatedScreenState();
+}
+
+class _AnimatedScreenState extends State<_AnimatedScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c;
+  late final Animation<double> _opacity;
+  late final Animation<Offset> _offset;
+  String _prevScreenId = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 280),
+    );
+    _opacity = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _c, curve: Curves.easeOutCubic),
+    );
+    _offset = Tween<Offset>(
+      begin: const Offset(0.025, 0),
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(parent: _c, curve: Curves.easeOutCubic),
+    );
+    _prevScreenId = widget.screenId;
+    _c.forward();
+  }
+
+  @override
+  void didUpdateWidget(_AnimatedScreen old) {
+    super.didUpdateWidget(old);
+    if (old.screenId != widget.screenId) {
+      _prevScreenId = widget.screenId;
+      _c.forward(from: 0.0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _opacity,
+      child: SlideTransition(
+        position: _offset,
+        child: widget.child,
+      ),
+    );
+  }
 }
 

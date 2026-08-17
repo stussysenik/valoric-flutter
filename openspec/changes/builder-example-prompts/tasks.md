@@ -1,9 +1,9 @@
 ## 1. Empty state
 
-- [ ] 1.1 Redesign `_EmptyStage` in `preview_canvas.dart` to show a horizontal
+- [x] 1.1 Redesign `_EmptyStage` in `preview_canvas.dart` to show a horizontal
       scrolling row of six example-prompt chips (Landing/Dashboard/Gallery/Tabs/
       Todos/Settings), each carrying a real prompt; tapping calls `onTry`.
-- [ ] 1.2 Add an `onTry` callback to `PreviewCanvas` and thread it from
+- [x] 1.2 Add an `onTry` callback to `PreviewCanvas` and thread it from
       `builder_screen.dart` (`_tryExample`: set prompt text + generate).
 
 ## 2. Verify

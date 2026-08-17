@@ -12,6 +12,7 @@
 import 'package:flutter/widgets.dart';
 
 import 'architecture_graph.dart';
+import 'valoric_graph.dart';
 
 class GraphScope extends InheritedWidget {
   final ArchitectureGraph graph;
@@ -25,18 +26,19 @@ class GraphScope extends InheritedWidget {
   });
 
   /// The live graph for this subtree. Reading it subscribes the caller to
-  /// rebinds, so an edit anywhere repaints every projection.
+  /// rebinds, so an edit anywhere repaints every projection. Falls back to the
+  /// canonical [valoricGraph] when there is no [GraphScope] ancestor (e.g. the
+  /// sidebar file tree, which lives outside the builder's scope).
   static ArchitectureGraph of(BuildContext context) =>
-      context
-          .dependOnInheritedWidgetOfExactType<GraphScope>()!
-          .graph;
+      context.dependOnInheritedWidgetOfExactType<GraphScope>()?.graph ??
+      valoricGraph;
 
   /// Push an edited graph up to the owner (the builder screen). Rebinds the
-  /// scope; all readers repaint.
-  static void update(BuildContext context, ArchitectureGraph graph) =>
-      context
-          .dependOnInheritedWidgetOfExactType<GraphScope>()!
-          .onChange(graph);
+  /// scope; all readers repaint. No-op when there is no [GraphScope] ancestor.
+  static void update(BuildContext context, ArchitectureGraph graph) {
+    final scope = context.dependOnInheritedWidgetOfExactType<GraphScope>();
+    if (scope != null) scope.onChange(graph);
+  }
 
   @override
   bool updateShouldNotify(GraphScope oldWidget) => graph != oldWidget.graph;

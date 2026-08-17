@@ -19,20 +19,33 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
+import '../cloud/convex_client.dart';
+import '../cloud/credit_system.dart';
 import '../ai/cerebras_generator.dart';
 import '../ai/enhanced_mock_generator.dart';
 import '../ai/generator.dart';
+import 'buy_credits_sheet.dart';
+import 'convex_session.dart';
+import 'credit_balance_widget.dart';
+import 'sign_in_gate.dart';
+import '../emit/dart_code_gen.dart';
 import '../emit/web_emit.dart';
 import '../eval/eval.dart';
 import '../eval/history.dart';
 import '../ir/ir.dart' hide Path;
 import '../ir/parse.dart';
 import '../design/design_system.dart';
+import 'project_store.dart';
 import 'dart:ui' as ui;
 import 'app_theme.dart';
 import 'chat_ai_panel.dart';
+import 'component_library.dart';
+import 'motion.dart';
 import 'preview_canvas.dart';
+import 'properties_panel.dart';
+import 'saas/models.dart';
 import 'saas/workspace_store_stub.dart' if (dart.library.html) 'saas/workspace_store.dart';
+import 'template_gallery.dart';
 import 'ide/command_palette.dart';
 import 'ide/architecture_graph.dart';
 import 'ide/graph_canvas.dart';
@@ -43,7 +56,10 @@ class BuilderScreen extends StatefulWidget {
   final Generator generator;
   final String? initialPrompt;
   final String? projectName;
-  final Object? saasStore;
+  final SaasWorkspaceStore? saasStore;
+  final String? saasProjectId;
+  final ProjectStore? projectStore;
+  final String? initialRawJson;
 
   const BuilderScreen({
     super.key,
@@ -51,6 +67,9 @@ class BuilderScreen extends StatefulWidget {
     this.initialPrompt,
     this.projectName,
     this.saasStore,
+    this.saasProjectId,
+    this.projectStore,
+    this.initialRawJson,
   });
 
   @override
@@ -95,11 +114,52 @@ class _BuilderScreenState extends State<BuilderScreen> {
   final List<ChatMessage> _messages = [];
   App? _previousApp;
 
+  // --- Convex credit/Stripe integration (web-only) ---
+  ConvexClient? _convex;
+  final _session = ConvexSession();
+  int? _balance;
+  bool _creditsLoading = false;
+  bool _showSignInGate = false;
+
+  bool get _isLiveGenerator => widget.generator is CerebrasGenerator;
+
   @override
   void initState() {
     super.initState();
-    // If an initial prompt is provided (from DecisionScreen), auto-generate on first load
-    if (widget.initialPrompt != null && widget.initialPrompt!.isNotEmpty) {
+
+    // Convex integration (web-only). Create client from dart-define, restore
+    // session from localStorage, and detect Stripe success-route redirect.
+    const convexUrl = String.fromEnvironment(
+      'CONVEX_SITE_URL',
+      defaultValue: 'http://127.0.0.1:3211',
+    );
+    if (convexUrl.isNotEmpty) {
+      _convex = ConvexClient(siteUrl: convexUrl);
+      _restoreSession();
+    }
+
+    // If an initial raw IR JSON is provided (from dashboard "Open"), load it directly.
+    if (widget.initialRawJson != null && widget.initialRawJson!.isNotEmpty) {
+      final parsed = parseApp(widget.initialRawJson!);
+      if (mounted) {
+        switch (parsed) {
+          case PApp(app: final app):
+            final initialRt = Eval.init(app);
+            setState(() {
+              _status = GenerationStatus.ready;
+              _rawJson = widget.initialRawJson!;
+              _parsed = PApp(app);
+              _rtHistory = RtHistory.initial(initialRt);
+            });
+          case PRefusal(refusal: final r):
+            setState(() {
+              _status = GenerationStatus.refused;
+              _refusalText = r.render();
+            });
+        }
+      }
+    } else if (widget.initialPrompt != null && widget.initialPrompt!.isNotEmpty) {
+      // If an initial prompt is provided (from DecisionScreen), auto-generate on first load
       _promptController.text = widget.initialPrompt!;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _generate();
@@ -114,9 +174,134 @@ class _BuilderScreenState extends State<BuilderScreen> {
     super.dispose();
   }
 
+  // ── Convex helpers ──────────────────────────────────────────────────────────
+
+  Future<void> _restoreSession() async {
+    final userId = _session.userId;
+    if (userId == null) return;
+    setState(() => _creditsLoading = true);
+    try {
+      final balance = await _convex!.getBalance(userId: userId);
+      if (mounted) setState(() => _balance = balance);
+    } catch (_) {
+      // Convex unreachable — keep going, balance stays null.
+    } finally {
+      if (mounted) setState(() => _creditsLoading = false);
+    }
+    // Check for Stripe success-route redirect.
+    final sessionId = _session.sessionIdFromUrl();
+    if (sessionId != null && sessionId.isNotEmpty) {
+      _session.clearSessionIdFromUrl();
+      _handleSuccessRoute(sessionId);
+    }
+  }
+
+  Future<void> _refreshBalance() async {
+    final userId = _session.userId;
+    final client = _convex;
+    if (userId == null || client == null) return;
+    setState(() => _creditsLoading = true);
+    try {
+      final balance = await client.getBalance(userId: userId);
+      if (mounted) setState(() => _balance = balance);
+    } catch (_) {
+      // Ignore transient errors.
+    } finally {
+      if (mounted) setState(() => _creditsLoading = false);
+    }
+  }
+
+  Future<void> _showBuyCredits() async {
+    final userId = _session.userId;
+    final client = _convex;
+    if (userId == null || client == null) return;
+    const baseUrl = String.fromEnvironment(
+      'APP_BASE_URL',
+      defaultValue: 'http://localhost:8080',
+    );
+    if (!mounted) return;
+    await showBuyCreditsSheet(
+      context,
+      client: client,
+      userId: userId,
+      email: _session.email ?? '',
+      baseUrl: baseUrl,
+    );
+  }
+
+  Future<void> _handleSuccessRoute(String sessionId) async {
+    final client = _convex;
+    if (client == null) return;
+    try {
+      // Verify session and poll balance until it increments (webhook latency).
+      await client.verifySession(stripeSessionId: sessionId);
+      for (var i = 0; i < 10; i++) {
+        await _refreshBalance();
+        if (!mounted) return;
+        await Future<void>.delayed(const Duration(seconds: 2));
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Credits added to your account!')),
+        );
+      }
+    } catch (_) {
+      // Verification failed — still refresh balance once.
+      await _refreshBalance();
+    }
+  }
+
+  void _onSignedIn() {
+    setState(() => _showSignInGate = false);
+    _restoreSession();
+  }
+
+  void _signIn() {
+    setState(() => _showSignInGate = true);
+  }
+
+
+
   Future<void> _generate() async {
     final text = _promptController.text.trim();
     if (text.isEmpty) return;
+
+    // Credit gating: live generator costs credits, mock is free.
+    if (_isLiveGenerator) {
+      final userId = _session.userId;
+      if (userId == null) {
+        // Not signed in — show sign-in gate instead of generating.
+        setState(() => _showSignInGate = true);
+        return;
+      }
+      final client = _convex;
+      if (client != null) {
+        try {
+          final canAfford = await client.canAfford(
+            userId: userId,
+            operation: 'generate',
+          );
+          if (!canAfford) {
+            setState(() {
+              _status = GenerationStatus.error;
+              _refusalText = 'Not enough credits. You have ${_balance ?? 0} credits. '
+                  'Generation costs ${CreditCost.generate} credits.';
+            });
+            return;
+          }
+        } catch (_) {
+          // Convex unreachable — fall through to local balance check.
+          if ((_balance ?? 0) < CreditCost.generate) {
+            setState(() {
+              _status = GenerationStatus.error;
+              _refusalText = 'Not enough credits. You have ${_balance ?? 0} credits. '
+                  'Generation costs ${CreditCost.generate} credits.';
+            });
+            return;
+          }
+        }
+      }
+    }
 
     final userMsg = ChatMessage(
       role: 'user',
@@ -147,6 +332,21 @@ class _BuilderScreenState extends State<BuilderScreen> {
           final initialRt = Eval.init(app);
           final diffSummary = _computeDiff(_previousApp, app);
           final nodeCount = _countNodes(app);
+
+          // B2B: persist the IR to ProjectStore + link to the SaaS project so
+          // the dashboard's project card can reopen this exact document and
+          // track outputs. Local-first: every store is a no-op offline.
+          final ps = widget.projectStore;
+          final createdProject = ps?.create(
+            name: widget.projectName ?? (text.length > 40 ? '${text.substring(0, 40)}…' : text),
+            prompt: text,
+            rawJson: generated.json,
+            status: GenerationStatus.ready,
+          );
+          if (createdProject != null && widget.saasProjectId != null) {
+            widget.saasStore?.linkProject(widget.saasProjectId!, createdProject.id);
+          }
+
           final assistantMsg = ChatMessage(
             role: 'assistant',
             content: 'App generated successfully. '
@@ -170,6 +370,27 @@ class _BuilderScreenState extends State<BuilderScreen> {
                 );
             _messages[_messages.length - 1] = assistantMsg;
           });
+
+          // Burn credits for a successful live generation.
+          if (_isLiveGenerator) {
+            final userId = _session.userId;
+            final client = _convex;
+            if (userId != null && client != null) {
+              try {
+                final result = await client.burnCredits(
+                  userId: userId,
+                  operation: 'generate',
+                );
+                if (mounted) {
+                  setState(() => _balance = result['newBalance'] as int?);
+                }
+              } catch (_) {
+                // Burn failed (e.g. race) — refresh balance to get ground truth.
+                _refreshBalance();
+              }
+            }
+          }
+
           final verifyIssues = WebEmit.verify(app);
           final verifyMsg = ChatMessage(
             role: 'system',
@@ -220,12 +441,88 @@ class _BuilderScreenState extends State<BuilderScreen> {
     if (app == null) return;
     final html = WebEmit.render(app);
     Clipboard.setData(ClipboardData(text: html));
+    _addOutputToProject('HTML export', 'html', html);
     final msg = ChatMessage(
       role: 'system',
       content: 'Exported self-contained HTML (${html.length} bytes) — copied to clipboard',
       timestamp: DateTime.now(),
     );
     setState(() => _messages.add(msg));
+  }
+
+  void _exportDart() {
+    final app = _parsed?.app;
+    if (app == null) return;
+    final code = DartCodeGenerator(app).generate();
+    Clipboard.setData(ClipboardData(text: code));
+    _addOutputToProject('Dart export', 'flutter', code);
+    final msg = ChatMessage(
+      role: 'system',
+      content: 'Exported Flutter/Dart code (${code.split('\n').length} lines) — copied to clipboard. Paste into lib/main.dart.',
+      timestamp: DateTime.now(),
+    );
+    setState(() => _messages.add(msg));
+  }
+
+  /// Records an emitted asset to the active SaaS project's output list. No-op
+  /// when the builder was opened outside a SaaS project (standalone mode).
+  void _addOutputToProject(String name, String emitTarget, String content) {
+    final saas = widget.saasStore;
+    final projectId = widget.saasProjectId;
+    if (saas == null || projectId == null) return;
+    final output = ProjectOutput(
+      id: 'out${DateTime.now().microsecondsSinceEpoch}',
+      name: name,
+      emitTarget: emitTarget,
+      derivedFromGraphVersion: _rawJson ?? '',
+      createdAt: DateTime.now(),
+      content: content,
+    );
+    saas.addOutput(projectId, output);
+  }
+
+  void _openTemplates() {
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.45),
+      builder: (_) => TemplateGallery(
+        onSelect: _loadTemplate,
+      ),
+    );
+  }
+
+  void _loadTemplate(String name, String irJson) {
+    final parsed = parseApp(irJson);
+    switch (parsed) {
+      case PApp(app: final app):
+        final initialRt = Eval.init(app);
+        setState(() {
+          _status = GenerationStatus.ready;
+          _rawJson = irJson;
+          _parsed = PApp(app);
+          _refusalText = null;
+          _rtHistory = RtHistory.initial(initialRt);
+          _messages.add(ChatMessage(
+            role: 'system',
+            content: 'Loaded template "$name" — describe changes to iterate.',
+            timestamp: DateTime.now(),
+          ));
+        });
+      case PRefusal(refusal: final r):
+        setState(() {
+          _status = GenerationStatus.refused;
+          _refusalText = r.render();
+        });
+    }
+  }
+
+  void _insertComponent(String promptSnippet) {
+    final current = _promptController.text.trim();
+    if (current.isEmpty) {
+      _promptController.text = 'Add $promptSnippet';
+    } else {
+      _promptController.text = '$current and add $promptSnippet';
+    }
   }
 
   // --- Brownfield diffing --------------------------------------------------
@@ -462,7 +759,9 @@ class _BuilderScreenState extends State<BuilderScreen> {
                 graph: _graph,
                 onChange: (g) => setState(() => _graph = g),
                 child: Scaffold(
-                  body: Column(
+                  body: _showSignInGate
+                      ? _buildSignInGate()
+                      : Column(
                     children: [
                       // ── Top Bar (48px) ──────────────────────────────────
                       _TopBar(
@@ -471,6 +770,16 @@ class _BuilderScreenState extends State<BuilderScreen> {
                         onToggleTheme: () => setState(() => _isDark = !_isDark),
                         onOpenPalette: _openPalette,
                         onExport: _parsed != null ? _exportHtml : null,
+                        onExportDart: _parsed != null ? _exportDart : null,
+                        onOpenTemplates: _openTemplates,
+                        balance: _balance,
+                        creditsLoading: _creditsLoading,
+                        isSignedIn: _session.isSignedIn,
+                        isLiveGenerator: _isLiveGenerator,
+                        onBuyCredits:
+                            _session.isSignedIn ? _showBuyCredits : null,
+                        onSignIn:
+                            _session.isSignedIn ? null : () => _signIn(),
                       ),
                       const Divider(height: 1),
                       // ── Three-Panel Body ────────────────────────────────
@@ -478,10 +787,16 @@ class _BuilderScreenState extends State<BuilderScreen> {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            // Left Panel: Navigation + Context
-                            _LeftPanel(
-                              selectedNodeId: _selectedNodeId,
-                              onSelectNode: (id) => setState(() => _selectedNodeId = id),
+                            // Left Panel: Component library + Properties
+                            SlideIn(
+                              delay: const Duration(milliseconds: 80),
+                              beginX: -20,
+                              child: _LeftPanel(
+                                selectedNodeId: _selectedNodeId,
+                                parsed: _parsed,
+                                onSelectNode: (id) => setState(() => _selectedNodeId = id),
+                                onInsertComponent: _insertComponent,
+                              ),
                             ),
                             const VerticalDivider(width: 1),
                             // Center: The Canvas (Hero)
@@ -506,6 +821,8 @@ class _BuilderScreenState extends State<BuilderScreen> {
                                         if (!_codeMode) _codeError = null;
                                       });
                                     },
+                                    device: _device,
+                                    onDeviceChanged: (d) => setState(() => _device = d),
                                   ),
                                   Expanded(
                                     child: _codeMode
@@ -541,13 +858,17 @@ class _BuilderScreenState extends State<BuilderScreen> {
                             ),
                             const VerticalDivider(width: 1),
                             // Right Panel: Inspector (Chat)
-                            ChatAIPanel(
-                              messages: _messages,
-                              promptController: _promptController,
-                              onGenerate: _generate,
-                              status: _status,
-                              history: _rtHistory,
-                              refusalText: _refusalText,
+                            SlideIn(
+                              delay: const Duration(milliseconds: 160),
+                              beginX: 20,
+                              child: ChatAIPanel(
+                                messages: _messages,
+                                promptController: _promptController,
+                                onGenerate: _generate,
+                                status: _status,
+                                history: _rtHistory,
+                                refusalText: _refusalText,
+                              ),
                             ),
                           ],
                         ),
@@ -566,6 +887,23 @@ class _BuilderScreenState extends State<BuilderScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildSignInGate() {
+    final client = _convex;
+    if (client == null) {
+      return const Center(
+        child: Text(
+          'Convex backend not configured. Set CONVEX_SITE_URL to enable live generation.',
+          style: TextStyle(color: Color(0xFF6B7280), fontSize: 13),
+        ),
+      );
+    }
+    return SignInGate(
+      client: client,
+      session: _session,
+      onSignedIn: _onSignedIn,
     );
   }
 
@@ -709,6 +1047,14 @@ class _TopBar extends StatelessWidget {
   final VoidCallback onToggleTheme;
   final VoidCallback onOpenPalette;
   final VoidCallback? onExport;
+  final VoidCallback? onExportDart;
+  final VoidCallback onOpenTemplates;
+  final int? balance;
+  final bool creditsLoading;
+  final bool isSignedIn;
+  final bool isLiveGenerator;
+  final VoidCallback? onBuyCredits;
+  final VoidCallback? onSignIn;
 
   const _TopBar({
     required this.status,
@@ -716,6 +1062,14 @@ class _TopBar extends StatelessWidget {
     required this.onToggleTheme,
     required this.onOpenPalette,
     this.onExport,
+    this.onExportDart,
+    required this.onOpenTemplates,
+    this.balance,
+    this.creditsLoading = false,
+    this.isSignedIn = false,
+    this.isLiveGenerator = false,
+    this.onBuyCredits,
+    this.onSignIn,
   });
 
   @override
@@ -785,9 +1139,47 @@ class _TopBar extends StatelessWidget {
           // Command palette
           _iconButton(Icons.search_outlined, fgMuted, onOpenPalette),
           const SizedBox(width: 8),
+          // Templates
+          _iconButton(Icons.dashboard_customize_outlined, fgMuted, onOpenTemplates),
+          const SizedBox(width: 8),
           // Export
           if (hasApp)
             _iconButton(Icons.download_outlined, fgMuted, onExport),
+          if (hasApp) const SizedBox(width: 8),
+          // Export Dart
+          if (hasApp)
+            _iconButton(Icons.code_outlined, fgMuted, onExportDart),
+          // Credit balance + buy button (live generator only).
+          if (isLiveGenerator) ...[
+            const SizedBox(width: 12),
+            Container(
+              width: 1,
+              height: 20,
+              color: border,
+            ),
+            const SizedBox(width: 12),
+            if (isSignedIn)
+              CreditBalanceWidget(
+                balance: balance,
+                loading: creditsLoading,
+                onBuyCredits: onBuyCredits,
+                onRefresh: onBuyCredits != null ? () {} : null,
+              )
+            else
+              SizedBox(
+                height: 28,
+                child: OutlinedButton.icon(
+                  onPressed: onSignIn,
+                  icon: const Icon(Icons.login, size: 14),
+                  label: const Text('Sign in'),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    minimumSize: Size.zero,
+                    textStyle: Theme.of(context).textTheme.labelSmall,
+                  ),
+                ),
+              ),
+          ],
         ],
       ),
     );
@@ -829,65 +1221,55 @@ class _TopBar extends StatelessWidget {
 }
 
 // ============================================================================
-// Left Panel — 200px, navigation + context
+// Left Panel — 200px, component library + properties (tabbed)
 // ============================================================================
 class _LeftPanel extends StatelessWidget {
   final String? selectedNodeId;
+  final PApp? parsed;
   final ValueChanged<String?> onSelectNode;
+  final void Function(String promptSnippet) onInsertComponent;
 
-  const _LeftPanel({required this.selectedNodeId, required this.onSelectNode});
+  const _LeftPanel({
+    required this.selectedNodeId,
+    required this.parsed,
+    required this.onSelectNode,
+    required this.onInsertComponent,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final fg = BuilderTheme.fgOf(context);
-    final fgMuted = BuilderTheme.fgMutedOf(context);
-    final border = BuilderTheme.borderOf(context);
-
     return Container(
       width: 200,
       color: BuilderTheme.panelBgOf(context),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Header
-          Container(
-            height: 40,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: border)),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.account_tree_outlined, size: 14, color: fgMuted),
-                const SizedBox(width: 8),
-                Text(
-                  'Layers',
-                  style: TextStyle(color: fgMuted, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.5),
-                ),
+      child: DefaultTabController(
+        length: 2,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TabBar(
+              labelColor: BuilderTheme.fgOf(context),
+              unselectedLabelColor: BuilderTheme.fgMutedOf(context),
+              indicatorColor: BuilderTheme.accent,
+              labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+              unselectedLabelStyle: const TextStyle(fontSize: 11),
+              tabs: const [
+                Tab(text: 'Components'),
+                Tab(text: 'Properties'),
               ],
             ),
-          ),
-          // File tree placeholder
-          Expanded(
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.account_tree_outlined, size: 24, color: fgMuted.withValues(alpha: 0.3)),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Generate an app to see its structure',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: fgMuted.withValues(alpha: 0.5), fontSize: 11),
-                    ),
-                  ],
-                ),
+            Expanded(
+              child: TabBarView(
+                children: [
+                  ComponentLibraryPanel(onInsert: onInsertComponent),
+                  PropertiesPanel(
+                    selectedNodeId: selectedNodeId,
+                    parsed: parsed,
+                  ),
+                ],
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -915,6 +1297,21 @@ class _BottomBar extends StatelessWidget {
       ),
       child: Row(
         children: [
+          // Live connection indicator
+          Container(
+            width: 6,
+            height: 6,
+            decoration: const BoxDecoration(
+              color: Color(0xFF059669),
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 5),
+          Text(
+            'Live',
+            style: TextStyle(color: fgFaint, fontSize: 10),
+          ),
+          const SizedBox(width: 12),
           Text(
             '$evalCount cells',
             style: TextStyle(color: fgFaint, fontSize: 10),
@@ -941,6 +1338,8 @@ class _CenterTabStrip extends StatelessWidget {
   final ValueChanged<bool> onToggleWeb;
   final bool codeMode;
   final VoidCallback onToggleCodeMode;
+  final DeviceFrame device;
+  final ValueChanged<DeviceFrame> onDeviceChanged;
 
   const _CenterTabStrip({
     required this.showGraph,
@@ -949,6 +1348,8 @@ class _CenterTabStrip extends StatelessWidget {
     required this.onToggleWeb,
     required this.codeMode,
     required this.onToggleCodeMode,
+    required this.device,
+    required this.onDeviceChanged,
   });
 
   @override
@@ -977,7 +1378,36 @@ class _CenterTabStrip extends StatelessWidget {
             _chip('Graph', Icons.hub_outlined, showGraph, fg, fgMuted, accent, border, () => onToggle(true)),
             _chip('Web', Icons.language_outlined, showWeb, fg, fgMuted, accent, border, () => onToggleWeb(true)),
           ],
+          const Spacer(),
+          // Device frame toggle — preview at the shape the app is meant for
+          _deviceBtn(DeviceFrame.mobile, Icons.smartphone_outlined, fgMuted, accent, border),
+          _deviceBtn(DeviceFrame.tablet, Icons.tablet_outlined, fgMuted, accent, border),
+          _deviceBtn(DeviceFrame.desktop, Icons.desktop_windows_outlined, fgMuted, accent, border),
+          const SizedBox(width: 8),
         ],
+      ),
+    );
+  }
+
+  Widget _deviceBtn(DeviceFrame frame, IconData icon, Color fgMuted, Color accent, Color border) {
+    final active = device == frame;
+    return Padding(
+      padding: const EdgeInsets.only(left: 2),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => onDeviceChanged(frame),
+          borderRadius: BorderRadius.circular(4),
+          child: Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: active ? accent.withValues(alpha: 0.1) : Colors.transparent,
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(color: active ? accent.withValues(alpha: 0.4) : border),
+            ),
+            child: Icon(icon, size: 14, color: active ? accent : fgMuted),
+          ),
+        ),
       ),
     );
   }

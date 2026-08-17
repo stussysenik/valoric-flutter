@@ -17,11 +17,11 @@
 import 'package:flutter/material.dart';
 
 import 'src/builder/app_theme.dart';
-import 'src/builder/builder_screen.dart';
+import 'src/builder/builder_screen.dart' show resolveGenerator;
 import 'src/builder/project_store.dart';
-import 'src/builder/saas/onboarding_screen.dart';
-import 'src/builder/saas/workspace_dashboard.dart';
-import 'src/builder/saas/workspace_store.dart';
+import 'src/builder/root_scaffold.dart';
+import 'src/builder/saas/workspace_store_stub.dart'
+    if (dart.library.html) 'src/builder/saas/workspace_store.dart';
 
 void main() {
   runApp(const ValoricRoot());
@@ -67,18 +67,11 @@ class _ValoricRootState extends State<ValoricRoot> {
       title: 'Valoric',
       debugShowCheckedModeBanner: false,
       theme: BuilderTheme.light,
-      home: _saasStore.isSignedIn
-          ? WorkspaceDashboard(
-              key: ValueKey('ws_${_saasStore.activeOrganization?.id}'),
-              saasStore: _saasStore,
-              projectStore: _projectStore,
-              generator: gen,
-            )
-          : OnboardingScreen(
-              key: const ValueKey('onboarding'),
-              store: _saasStore,
-              onComplete: _onStoreChange,
-            ),
+      home: RootScaffold(
+        saasStore: _saasStore,
+        projectStore: _projectStore,
+        generator: gen,
+      ),
     );
   }
 }

@@ -20,8 +20,13 @@ import 'package:valoric/src/ir/parse.dart';
 
 void main() {
   final apiKey = const String.fromEnvironment('CEREBRAS_API_KEY');
+
+  // Live tests require a key. Wrap the skip inside a test zone so the harness
+  // reports "skipped" instead of "failed to load".
   if (apiKey.isEmpty) {
-    markTestSkipped('CEREBRAS_API_KEY not set — skipping live test.');
+    test('live Cerebras suite (skipped — no CEREBRAS_API_KEY)', () {
+      markTestSkipped('CEREBRAS_API_KEY not set — skipping live test.');
+    });
     return;
   }
 

@@ -6,4 +6,4 @@
 // they never collide.
 
 export 'saas_persistence_interface.dart';
-export 'saas_persistence_web.dart' if (dart.library.html) 'saas_persistence_stub.dart';
+export 'saas_persistence_stub.dart' if (dart.library.html) 'saas_persistence_web.dart';

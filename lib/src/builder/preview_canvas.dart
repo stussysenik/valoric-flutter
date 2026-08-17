@@ -11,6 +11,7 @@ import '../eval/eval.dart';
 import '../ir/ir.dart';
 import 'app_theme.dart';
 import 'content_edit_scope.dart';
+import 'motion.dart';
 import 'shimmer.dart';
 
 enum DeviceFrame { mobile, tablet, desktop }
@@ -80,7 +81,7 @@ class PreviewCanvas extends StatelessWidget {
     }
     // We have an app (current or previous). A persistent AnimatedSwitcher keyed on
     // the document instance crossfades between generations; while a new one generates
-    // it swaps in a loading stage. First mount shows the app with no animation.
+    // it swaps in a loading stage. First mount shows the app with a scale-in reveal.
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 250),
       switchInCurve: Curves.easeOut,
@@ -94,20 +95,22 @@ class PreviewCanvas extends StatelessWidget {
       },
       child: status == GenerationStatus.generating
           ? const _LoadingStage(key: ValueKey('loading'))
-          : _DeviceFrame(
+          : ScaleIn(
               key: ValueKey(parsed),
-              device: device,
-              // Controlled when the parent wires rt/onStepped (live app); the
-              // widget falls back to owning its own runtime in isolation tests.
-              child: ContentEditScope(
-                enabled: contentEditEnabled,
-                overrides: contentOverrides ?? const {},
-                onTextChanged: onContentTextChanged ?? (id, text) {},
-                child: ValoricApp(
-                  app: parsed!.app,
-                  rt: rt,
-                  onStepped: onStepped,
-                  brightness: brightness,
+              beginScale: 0.95,
+              duration: const Duration(milliseconds: 450),
+              child: _DeviceFrame(
+                device: device,
+                child: ContentEditScope(
+                  enabled: contentEditEnabled,
+                  overrides: contentOverrides ?? const {},
+                  onTextChanged: onContentTextChanged ?? (id, text) {},
+                  child: ValoricApp(
+                    app: parsed!.app,
+                    rt: rt,
+                    onStepped: onStepped,
+                    brightness: brightness,
+                  ),
                 ),
               ),
             ),
@@ -177,21 +180,28 @@ class _LoadingStage extends StatelessWidget {
   }
 }
 
-class _DeviceFrame extends StatelessWidget {
+class _DeviceFrame extends StatefulWidget {
   final DeviceFrame device;
   final Widget child;
-  const _DeviceFrame({super.key, required this.device, required this.child});
+  const _DeviceFrame({required this.device, required this.child});
 
+  @override
+  State<_DeviceFrame> createState() => _DeviceFrameState();
+}
+
+class _DeviceFrameState extends State<_DeviceFrame> {
   @override
   Widget build(BuildContext context) {
     const bgDeep = BuilderTheme.bgDeep;
-    final (width, padding, radius) = switch (device) {
+    final (width, padding, radius) = switch (widget.device) {
       DeviceFrame.mobile => (390.0, 12.0, 24.0),
       DeviceFrame.tablet => (768.0, 16.0, 20.0),
       DeviceFrame.desktop => (1280.0, 0.0, 12.0),
     };
 
-    final frame = Container(
+    final frame = AnimatedContainer(
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeOutCubic,
       width: width,
       decoration: BoxDecoration(
         color: bgDeep,
@@ -206,12 +216,14 @@ class _DeviceFrame extends StatelessWidget {
         ],
       ),
       clipBehavior: Clip.antiAlias,
-      child: child,
+      child: widget.child,
     );
 
-    return Padding(
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeOutCubic,
       padding: EdgeInsets.all(padding),
-      child: device == DeviceFrame.desktop
+      child: widget.device == DeviceFrame.desktop
           ? frame
           : AspectRatio(
               aspectRatio: width / 844,
@@ -230,10 +242,16 @@ class _EmptyStage extends StatelessWidget {
   static const _examples = [
     _Example('Landing', 'a landing page for a note-taking app'),
     _Example('Dashboard', 'an analytics dashboard'),
-    _Example('Gallery', 'a photo gallery'),
-    _Example('Tabs', 'an app with tabs'),
-    _Example('Todos', 'a todo list'),
-    _Example('Settings', 'a settings form'),
+    _Example('Ecommerce', 'an ecommerce store with products'),
+    _Example('Kanban', 'a kanban board for project tracking'),
+    _Example('Chat', 'a messaging app with conversations'),
+    _Example('Fitness', 'a fitness tracker with workouts'),
+    _Example('Travel', 'a travel planner with itineraries'),
+    _Example('Real Estate', 'a real estate listing app'),
+    _Example('Restaurant', 'a restaurant menu with dishes'),
+    _Example('Crypto', 'a cryptocurrency tracker'),
+    _Example('Weather', 'a weather forecast app'),
+    _Example('Music', 'a music streaming app'),
   ];
 
   @override
@@ -241,28 +259,49 @@ class _EmptyStage extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.smartphone_outlined,
-            size: 44, color: BuilderTheme.fgFaint.withValues(alpha: 0.5)),
-        const SizedBox(height: 14),
-        const Text(
-          'Synthesize a Live App',
-          style: TextStyle(color: BuilderTheme.fgMuted, fontSize: 15),
+        Entrance(
+          child: Icon(Icons.smartphone_outlined,
+              size: 44, color: BuilderTheme.fgFaint.withValues(alpha: 0.5)),
         ),
-        const SizedBox(height: 16),
-        SizedBox(
-          height: 40,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            itemCount: _examples.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 8),
-            itemBuilder: (context, i) {
-              final ex = _examples[i];
-              return _ExampleChip(
-                label: ex.label,
-                onTap: onTry == null ? null : () => onTry!(ex.prompt),
-              );
-            },
+        const SizedBox(height: 14),
+        Entrance(
+          delay: const Duration(milliseconds: 80),
+          child: const Text(
+            'Synthesize a Live App',
+            style: TextStyle(color: BuilderTheme.fgMuted, fontSize: 15),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Entrance(
+          delay: const Duration(milliseconds: 160),
+          child: Text(
+            'Tap a chip or describe what you want.',
+            style: TextStyle(
+                color: BuilderTheme.fgFaint.withValues(alpha: 0.7),
+                fontSize: 12),
+          ),
+        ),
+        const SizedBox(height: 18),
+        Entrance(
+          delay: const Duration(milliseconds: 240),
+          child: SizedBox(
+            height: 40,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              itemCount: _examples.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              itemBuilder: (context, i) {
+                final ex = _examples[i];
+                return Entrance(
+                  delay: Duration(milliseconds: 300 + i * 60),
+                  child: _ExampleChip(
+                    label: ex.label,
+                    onTap: onTry == null ? null : () => onTry!(ex.prompt),
+                  ),
+                );
+              },
+            ),
           ),
         ),
       ],
@@ -284,26 +323,22 @@ class _ExampleChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onTap != null;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(9),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: BuilderTheme.panelRaised,
-            borderRadius: BorderRadius.circular(9),
-            border: Border.all(color: BuilderTheme.border),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: enabled ? BuilderTheme.fg : BuilderTheme.fgFaint,
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
+    return SpringPress(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: BuilderTheme.panelRaised,
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(color: BuilderTheme.border),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: enabled ? BuilderTheme.fg : BuilderTheme.fgFaint,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),
