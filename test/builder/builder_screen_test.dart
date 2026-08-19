@@ -43,6 +43,13 @@ void main() {
     binding.platformDispatcher.views.first.resetDevicePixelRatio;
   });
 
+  // Drag mode is the default surface; the prompt rail lives in Advanced mode.
+  // Switch into Advanced before exercising the generate/refusal paths.
+  Future<void> _enableAdvanced(WidgetTester tester) async {
+    await tester.tap(find.text('Advanced'));
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('prompt → Run renders the live preview (mock)', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
@@ -50,6 +57,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await _enableAdvanced(tester);
 
     // Enter a prompt in the chat input and tap the send button.
     await tester.enterText(find.byType(TextField), 'a landing page');
@@ -72,6 +80,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await _enableAdvanced(tester);
 
     // The empty state shows example chips — one per document type.
     expect(find.text('Dashboard'), findsOneWidget);
@@ -96,6 +105,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await _enableAdvanced(tester);
 
     await tester.enterText(find.byType(TextField), 'anything');
     await tester.tap(find.byIcon(Icons.arrow_upward_rounded));

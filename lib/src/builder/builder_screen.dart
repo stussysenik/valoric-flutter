@@ -40,6 +40,7 @@ import 'dart:ui' as ui;
 import 'app_theme.dart';
 import 'chat_ai_panel.dart';
 import 'component_library.dart';
+import 'drag_canvas.dart';
 import 'motion.dart';
 import 'preview_canvas.dart';
 import 'properties_panel.dart';
@@ -100,6 +101,10 @@ class _BuilderScreenState extends State<BuilderScreen> {
 
   // Visual mode (default) vs Code mode.
   bool _codeMode = false;
+
+  // Drag mode (default) vs Advanced (three-panel IDE). Drag is the primary
+  // build surface; the IDE is a power-user toggle.
+  bool _dragMode = true;
   final TextEditingController _codeController = TextEditingController();
   String? _codeError;
 
@@ -763,7 +768,8 @@ class _BuilderScreenState extends State<BuilderScreen> {
                       ? _buildSignInGate()
                       : Column(
                     children: [
-                      // ── Top Bar (48px) ──────────────────────────────────
+                      // ── Top Bar (48px) — always visible, carries the mode
+                      // toggle so the user can move between drag and advanced.
                       _TopBar(
                         status: _status,
                         isDark: _isDark,
@@ -776,15 +782,21 @@ class _BuilderScreenState extends State<BuilderScreen> {
                         creditsLoading: _creditsLoading,
                         isSignedIn: _session.isSignedIn,
                         isLiveGenerator: _isLiveGenerator,
+                        isDragMode: _dragMode,
                         onBuyCredits:
                             _session.isSignedIn ? _showBuyCredits : null,
                         onSignIn:
                             _session.isSignedIn ? null : () => _signIn(),
+                        onToggleMode: () => setState(() => _dragMode = !_dragMode),
                       ),
                       const Divider(height: 1),
-                      // ── Three-Panel Body ────────────────────────────────
+                      // ── Body ──────────────────────────────────────────
+                      // Drag mode (default) surfaces the drag canvas; Advanced
+                      // reveals the three-panel IDE. The top bar's toggle switches.
                       Expanded(
-                        child: Row(
+                        child: _dragMode
+                            ? DragCanvas(isDark: _isDark)
+                            : Row(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             // Left Panel: Component library + Properties
@@ -1053,8 +1065,10 @@ class _TopBar extends StatelessWidget {
   final bool creditsLoading;
   final bool isSignedIn;
   final bool isLiveGenerator;
+  final bool isDragMode;
   final VoidCallback? onBuyCredits;
   final VoidCallback? onSignIn;
+  final VoidCallback onToggleMode;
 
   const _TopBar({
     required this.status,
@@ -1068,8 +1082,10 @@ class _TopBar extends StatelessWidget {
     this.creditsLoading = false,
     this.isSignedIn = false,
     this.isLiveGenerator = false,
+    this.isDragMode = true,
     this.onBuyCredits,
     this.onSignIn,
+    required this.onToggleMode,
   });
 
   @override
@@ -1100,6 +1116,11 @@ class _TopBar extends StatelessWidget {
             'Valoric',
             style: TextStyle(color: fg, fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: -0.3),
           ),
+          const SizedBox(width: 12),
+          // View mode — drag (default) vs advanced IDE. Persists in-session.
+          _modeChip('Drag', Icons.auto_awesome_outlined, isDragMode, fg, fgMuted, accent, border, () => onToggleMode()),
+          const SizedBox(width: 4),
+          _modeChip('Advanced', Icons.tune_outlined, !isDragMode, fg, fgMuted, accent, border, () => onToggleMode()),
           const SizedBox(width: 16),
           // Status indicator
           Container(
@@ -1214,6 +1235,40 @@ class _TopBar extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(6),
           child: Icon(icon, size: 16, color: color),
+        ),
+      ),
+    );
+  }
+
+  // A compact two-state chip (Drag | Advanced). [active] highlights the current
+  // mode; either side toggles — the whole control is the mode switch.
+  Widget _modeChip(String label, IconData icon, bool active, Color fg,
+      Color fgMuted, Color accent, Color border, VoidCallback onTap) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(4),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: active ? accent.withValues(alpha: 0.1) : Colors.transparent,
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(
+                color: active ? accent.withValues(alpha: 0.4) : border),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 12, color: active ? accent : fgMuted),
+              const SizedBox(width: 4),
+              Text(label,
+                  style: TextStyle(
+                      color: active ? accent : fgMuted,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600)),
+            ],
+          ),
         ),
       ),
     );
