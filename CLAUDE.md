@@ -141,6 +141,7 @@ Driven through `openspec/changes/`. Active changes:
 | `cerebras-repair-loop` | done | — |
 | `generated-app-design-system` | done | — |
 | `generated-app-library` | done | — |
+| `dynamic-drag-builder` | **done** | Drag-and-drop primary build surface; DragCanvas + palette + Advanced toggle built and tested (182 pass) |
 
 All active changes are verified green. No remaining gaps in the active set.
 
