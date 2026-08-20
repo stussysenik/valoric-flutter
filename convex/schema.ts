@@ -61,11 +61,13 @@ export default defineSchema({
     orgId: v.optional(v.id("organizations")),
     amount: v.number(), // positive = mint, negative = burn
     reason: v.string(),
+    stripeSessionId: v.optional(v.string()),
     meta: v.optional(v.any()),
     createdAt: v.number(),
   })
     .index("by_user", ["userId"])
-    .index("by_org", ["orgId"]),
+    .index("by_org", ["orgId"])
+    .index("by_stripe_session", ["stripeSessionId"]),
 
   // ── Checkout Sessions ─────────────────────────────────────────────────────
   checkoutSessions: defineTable({
@@ -81,4 +83,15 @@ export default defineSchema({
   })
     .index("by_stripe_id", ["stripeSessionId"])
     .index("by_user", ["userId"]),
+
+  // ── Webhook Events ────────────────────────────────────────────────────────
+  webhookEvents: defineTable({
+    eventType: v.string(),
+    stripeSessionId: v.string(),
+    signatureValid: v.boolean(),
+    creditsMinted: v.number(),
+    processingTimeMs: v.number(),
+    error: v.optional(v.string()),
+    createdAt: v.number(),
+  }).index("by_session", ["stripeSessionId"]),
 });

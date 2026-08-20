@@ -115,22 +115,38 @@ export const mint = mutation({
   },
 });
 
-/// Mint credits (internal — used by the Stripe webhook).
+/// Mint credits (internal — idempotent, used by the Stripe webhook).
+/// If stripeSessionId is provided and already recorded, returns existing
+/// transaction instead of minting again (safe for webhook retries).
 export const mintCredits = internalMutation({
   args: {
     userId: v.id("users"),
     amount: v.number(),
     reason: v.string(),
+    stripeSessionId: v.optional(v.string()),
     meta: v.optional(v.any()),
   },
-  handler: async (ctx, { userId, amount, reason, meta }) => {
+  handler: async (ctx, { userId, amount, reason, stripeSessionId, meta }) => {
     if (amount <= 0) throw new Error("Mint amount must be positive");
-    await ctx.db.insert("creditTransactions", {
+    if (stripeSessionId) {
+      const existing = await ctx.db
+        .query("creditTransactions")
+        .withIndex("by_stripe_session", (q) =>
+          q.eq("stripeSessionId", stripeSessionId),
+        )
+        .first();
+      if (existing) {
+        return { ok: true, alreadyMinted: true, transactionId: existing._id };
+      }
+    }
+    const transactionId = await ctx.db.insert("creditTransactions", {
       userId,
       amount,
       reason,
+      stripeSessionId: stripeSessionId ?? null,
       meta: meta ?? null,
       createdAt: Date.now(),
     });
+    return { ok: true, alreadyMinted: false, transactionId };
   },
 });

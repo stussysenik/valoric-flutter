@@ -395,20 +395,41 @@ class EnhancedMockGenerator implements Generator {
     return result;
   }
 
-  /// Prefixes all edge dst references.
+  /// Prefixes edge src (cell refs only) and dst references.
   static Map<String, dynamic> _prefixEdge(Map<String, dynamic> edge, String prefix) {
     final result = <String, dynamic>{...edge};
     if (edge.containsKey('dst')) {
       result['dst'] = '$prefix${edge['dst']}';
     }
+    if (edge.containsKey('src')) {
+      final src = edge['src'];
+      if (src is String && !src.startsWith('.')) {
+        result['src'] = '$prefix$src';
+      }
+    }
     return result;
   }
 
-  /// Prefixes cell id to avoid duplicates when composing screens.
+  /// Prefixes cell id and from-expression cell refs when composing screens.
   static Map<String, dynamic> _prefixCell(Map<String, dynamic> cell, String prefix) {
     final result = <String, dynamic>{...cell};
     if (cell.containsKey('id')) {
       result['id'] = '$prefix${cell['id']}';
+    }
+    if (cell.containsKey('from') && cell['from'] is Map) {
+      result['from'] = _prefixExpr(cell['from'] as Map<String, dynamic>, prefix);
+    }
+    return result;
+  }
+
+  /// Recursively prefixes cell references in an expression map.
+  static Map<String, dynamic> _prefixExpr(Map<String, dynamic> expr, String prefix) {
+    final result = <String, dynamic>{...expr};
+    if (expr.containsKey('cell') && expr['cell'] is String) {
+      result['cell'] = '$prefix${expr['cell']}';
+    }
+    if (expr.containsKey('of') && expr['of'] is Map) {
+      result['of'] = _prefixExpr(expr['of'] as Map<String, dynamic>, prefix);
     }
     return result;
   }

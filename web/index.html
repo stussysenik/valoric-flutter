@@ -1,31 +1,61 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <base href="$FLUTTER_BASE_HREF">
-
   <meta charset="UTF-8">
-  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="Valoric — generate deployable Flutter apps from a prompt. The open-source substrate where invalid software is unrepresentable.">
-  <meta name="keywords" content="Flutter, app generator, AI, code generation, B2B, no-code, low-code">
-
-  <!-- Open Graph -->
-  <meta property="og:title" content="Valoric — AI Flutter App Generator">
-  <meta property="og:description" content="Generate deployable Flutter apps from a prompt. Multi-user workspaces, approval workflows, managed hosting.">
-  <meta property="og:type" content="website">
-
-  <!-- iOS meta tags & icons -->
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="Valoric">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
-
-  <!-- Favicon -->
-  <link rel="icon" type="image/png" href="favicon.png"/>
-
-  <title>Valoric — AI Flutter App Generator</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Valoric — describe your app, build it by dragging. A prompt becomes a live, working app in seconds.">
+  <meta name="theme-color" content="#5C7CFF">
+  <title>Valoric — Describe Your App</title>
+  <base href="$FLUTTER_BASE_HREF">
   <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="icons/favicon.png">
+  <style>
+    /* The boot screen — the first (and only) thing the user reads before the
+       app loads. Honest, calm, high-contrast. No fake progress bars. */
+    :root { --bg: #0E0F13; --fg: #ECECF1; --muted: #8E8EA0; --accent: #5C7CFF; }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .boot {
+      text-align: center;
+      padding: 24px;
+      max-width: 420px;
+    }
+    .boot__mark {
+      display: inline-block;
+      width: 36px;
+      height: 36px;
+      margin-bottom: 20px;
+      border: 2px solid var(--accent);
+      border-radius: 8px;
+      opacity: 0.9;
+    }
+    .boot__title {
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.2px;
+      margin-bottom: 8px;
+    }
+    .boot__hint {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+  </style>
 </head>
 <body>
-  <script src="flutter_bootstrap.js" async></script>
+  <div class="boot" id="boot">
+    <div class="boot__mark" aria-hidden="true"></div>
+    <h1 class="boot__title">Valoric</h1>
+    <p class="boot__hint">Loading your workspace…</p>
+  </div>
+  <script src="flutter_bootstrap.js" defer></script>
 </body>
 </html>
