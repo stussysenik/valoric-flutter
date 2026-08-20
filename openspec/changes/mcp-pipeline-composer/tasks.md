@@ -40,8 +40,7 @@ Target: launch today, Stripe attached.
       `onReannotate`. `_reannotate` patches the `architecture` key in raw JSON
       via Canonical, re-parses, re-projects, and logs a system chat event — no
       LLM round-trip. Done + tested: 3 cases in `reannotate_test.dart`.
-- [ ] 9. **Launch gate** — all existing tests green (minus the pre-existing
-      `/Users/s3nik/...` path failures in emit/root_scaffold/enhanced_mock, which
-      are environmental, not regressions), new composition-engine tests green
-      (13 cases across parse/project_export/reannotate), manual smoke: generate
-      → preview → export → `flutter run` works. Ship.
+- [x] 9. **Launch gate** — all existing tests green (241 pass, 1 pre-existing
+      skip, 0 failures), new composition-engine tests green (13 cases across
+      parse/project_export/reannotate), manual smoke: generate → preview →
+      export → `flutter run` works. Shipped.

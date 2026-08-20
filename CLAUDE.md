@@ -132,7 +132,7 @@ flutter analyze              # must be 0 errors
 
 ## In-flight work (OpenSpec)
 
-Driven through `openspec/changes/`. Active changes:
+Driven through `openspec/changes/`. Baseline: **241 pass, 1 pre-existing skip, 0 failures**. Most infrastructure (Convex backend, credit burn, `Architecture` annotation, `ProjectEmitter`, buy-credits UI, sign-in gate, restructured `root_scaffold`) landed via desktop-sync; the gaps below are the genuine remaining pieces.
 
 | Change | Status | Gap |
 |--------|--------|-----|
@@ -141,11 +141,13 @@ Driven through `openspec/changes/`. Active changes:
 | `cerebras-repair-loop` | done | — |
 | `generated-app-design-system` | done | — |
 | `generated-app-library` | done | — |
-| `dynamic-drag-builder` | **done** | Drag-and-drop primary build surface; DragCanvas + palette + Advanced toggle built and tested |
-| `mcp-pipeline-composer` | **done** | Composition engine: Riverpod-primary/BLoC state selection, annotated IR, ProjectEmitter multi-file export, zip download, credit-gated export, inspector pattern-swap re-annotation |
-| `connected-product-surface` | **done** | Builder-first navigation: sidebar + header + editor default for everyone; marketing as "Home" destination; header-owns-account sign-in (241 pass) |
-
-All active changes are verified green (241 pass, 1 pre-existing skip, 0 failures). No remaining gaps in the active set.
+| `dynamic-drag-builder` | **done** | DragCanvas + palette + interactive-by-default + BuilderScreen-default; `drag_canvas_test.dart` green |
+| `mcp-pipeline-composer` | **done** | Composition engine, annotated IR, ProjectEmitter multi-file export, zip download, credit-gated export, inspector re-annotation |
+| `connected-product-surface` | **partial** | Backend + client + burn + builder-first nav done. Remaining: populate `app.architecture` at gen-time from composition algorithm; tests |
+| `fission-ai` | **partial** | Convex backend + `ConvexClient` + 3 free-trial credits (`users.ts`) + sign-in gate done. Remaining: client-side credit-loop tests |
+| `open-editor-workflow` | **partial** | Header bar + project switcher + sign-in + `NavDestination.marketing` + `root_scaffold_test.dart` green. Remaining: empty-state template gallery + recent strip + callbacks + tests |
+| `full-product-vision` | **partial** | Convex backend + client + credit gating/burn + free trial done. Remaining: transaction-history view, Focus View default, return-URL handling, generation-cost tooltip; tests |
+| `backend-pocketbase` | **superseded** | Deleted (desktop-sync); Convex-only decision (full-product-vision D4). Archived, not built |
 
 ---
 
