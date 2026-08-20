@@ -3,6 +3,10 @@
     "argent": {
       "command": "node",
       "args": ["node_modules/@swmansion/argent/dist/cli.js", "mcp"]
+    },
+    "dart": {
+      "command": "dart",
+      "args": ["mcp-server"]
     }
   }
 }

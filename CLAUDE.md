@@ -165,3 +165,16 @@ All active changes are verified green (241 pass, 1 pre-existing skip, 0 failures
 - `lib/src/builder/properties_panel.dart` — inspector; architecture pattern-swap re-annotation surface (T8)
 - `lib/src/emit/project_emitter.dart` — emits a multi-file Flutter project from annotated IR
 - `lib/src/builder/project_export.dart` — pure zip builder + web download (credit-gated)
+
+---
+
+## Flutter AI tooling (installed)
+
+| Component | Location | Purpose |
+|-----------|----------|---------|
+| Dart MCP server | `.mcp.json` → `dart mcp-server` | Hot reload, widget inspector, pub, analysis, formatting, tests |
+| Agent skills | `.agents/skills/` (22 skills) | Domain task blueprints (routing, testing, layout, etc.) |
+| Flutter rules | `.agents/rules/flutter_rules.md` | Official Flutter team style guide |
+| Project rules | `CLAUDE.md` (this file) + `AGENTS.md` | Project conventions + agent compatibility |
+
+For the official Flutter rules, load `.agents/rules/flutter_rules.md` into context when writing Dart/Flutter code outside the kernel algebra.
