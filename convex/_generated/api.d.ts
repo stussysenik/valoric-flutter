@@ -11,8 +11,9 @@
 import type * as credits from "../credits.js";
 import type * as http from "../http.js";
 import type * as orgs from "../orgs.js";
-import type * as stripe from "../stripe.js";
+import type * as stripeActions from "../stripeActions.js";
 import type * as users from "../users.js";
+import type * as webhookLogger from "../webhookLogger.js";
 
 import type {
   ApiFromModules,
@@ -24,8 +25,9 @@ declare const fullApi: ApiFromModules<{
   credits: typeof credits;
   http: typeof http;
   orgs: typeof orgs;
-  stripe: typeof stripe;
+  stripeActions: typeof stripeActions;
   users: typeof users;
+  webhookLogger: typeof webhookLogger;
 }>;
 
 /**

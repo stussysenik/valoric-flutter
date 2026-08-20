@@ -17,7 +17,16 @@ import 'ide/file_tree.dart';
 
 /// Identifiers for the app-level navigation destinations. The parent maps
 /// these to actual routes/screens.
-enum NavDestination { home, projects, generate, history, store, settings, docs }
+enum NavDestination {
+  marketing,
+  home,
+  projects,
+  generate,
+  history,
+  store,
+  settings,
+  docs,
+}
 
 class NavSidebar extends StatelessWidget {
   final String? selectedNodeId;
@@ -84,11 +93,11 @@ class NavSidebar extends StatelessWidget {
             child: Column(
               children: [
                 _NavItem(
-                  icon: Icons.home_outlined,
+                  icon: Icons.info_outline,
                   label: 'Home',
-                  dest: NavDestination.home,
-                  active: activeDestination == NavDestination.home,
-                  onTap: () => onNavigate(NavDestination.home),
+                  dest: NavDestination.marketing,
+                  active: activeDestination == NavDestination.marketing,
+                  onTap: () => onNavigate(NavDestination.marketing),
                 ),
                 _NavItem(
                   icon: Icons.folder_outlined,

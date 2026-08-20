@@ -5,25 +5,25 @@ story. Each task is a session-sized unit (2-4 hours) with a clear done state.
 
 ## 0. Baseline (prerequisite)
 
-- [ ] 0.1 Fix the 2 failing tests in `enhanced_mock_generator_test.dart` (kanban references
+- [x] 0.1 Fix the 2 failing tests in `enhanced_mock_generator_test.dart` (kanban references
       nonexistent "backlog" cell; poll references nonexistent "opt1" cell). Verify
       `flutter test` is fully green before building new features.
-- [ ] 0.2 Archive the `backend-pocketbase` change (superseded by Convex-only decision in D4).
+- [x] 0.2 Archive the `backend-pocketbase` change (superseded by Convex-only decision in D4).
       Run `openspec archive backend-pocketbase`.
 
 ## 1. Revenue path — Stripe webhook loop (MUST SHIP FIRST)
 
 These tasks close the payment loop. Without these, the product cannot earn a dollar.
 
-- [ ] 1.1 Replace the stub `api/stripe-webhook.js` with real signature verification using
+- [x] 1.1 Replace the stub `api/stripe-webhook.js` with real signature verification using
       `STRIPE_WEBHOOK_SECRET`. Return 400 on invalid signature, 200 on success.
-- [ ] 1.2 Implement `credits:mintCredits` idempotent mutation in `convex/credits.ts`:
+- [x] 1.2 Implement `credits:mintCredits` idempotent mutation in `convex/credits.ts`:
       takes `userId`, `amount`, `stripeSessionId`; creates `creditTransaction` only if
       `stripeSessionId` not already recorded; updates `creditBalance`.
-- [ ] 1.3 Add `completedAt` timestamp update to `checkoutSessions` table on successful mint.
-- [ ] 1.4 Add `userId` and `packageId` metadata to `createCheckoutSession` in `convex/stripe.ts`
+- [x] 1.3 Add `completedAt` timestamp update to `checkoutSessions` table on successful mint.
+- [x] 1.4 Add `userId` and `packageId` metadata to `createCheckoutSession` in `convex/stripe.ts`
       so the webhook can identify the purchasing user.
-- [ ] 1.5 Add webhook logging: every receipt logged with eventType, stripeSessionId,
+- [x] 1.5 Add webhook logging: every receipt logged with eventType, stripeSessionId,
       signatureValid, creditsMinted, processingTimeMs.
 - [ ] 1.6 Test the full loop end-to-end with Stripe test mode + Stripe CLI webhook
       forwarding: sign in → buy credits → webhook fires → balance updates. Verify
