@@ -34,12 +34,13 @@ import '../emit/dart_code_gen.dart';
 import '../emit/project_emitter.dart';
 import '../emit/web_emit.dart';
 import 'project_export.dart';
+import 'project_store.dart';
+import 'preview_canvas.dart';
 import '../eval/eval.dart';
 import '../eval/history.dart';
 import '../ir/ir.dart' hide Path;
 import '../ir/parse.dart';
 import '../design/design_system.dart';
-import 'project_store.dart';
 import 'dart:ui' as ui;
 import 'app_theme.dart';
 import 'chat_ai_panel.dart';
@@ -460,6 +461,54 @@ class _BuilderScreenState extends State<BuilderScreen> {
         _refusalText = e.toString();
         _messages[_messages.length - 1] = errorMsg;
       });
+    }
+  }
+
+  /// Summaries of saved projects (most recent first) for the empty-state
+  /// strip. Capped at 8, skipped entirely when the store is empty.
+  List<ProjectSummary> get _recentProjectSummaries {
+    final ps = widget.projectStore;
+    if (ps == null || ps.projects.isEmpty) return [];
+    final sorted = [...ps.projects]
+      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    return sorted
+        .take(8)
+        .map(ProjectSummary.fromProject)
+        .toList();
+  }
+
+  /// Loads a saved project into the editor: parse its IR JSON, rebuild the
+  // runtime history, and reflect the change in the chat.
+  void _loadProject(String projectId) {
+    final ps = widget.projectStore;
+    if (ps == null) return;
+    final project = ps.findById(projectId);
+    if (project == null) return;
+
+    final parsed = parseApp(project.rawJson);
+    if (!mounted) return;
+    switch (parsed) {
+      case PApp(app: final app):
+        final initialRt = Eval.init(app);
+        setState(() {
+          _status = GenerationStatus.ready;
+          _rawJson = project.rawJson;
+          _parsed = PApp(app);
+          _previousApp = app;
+          _refusalText = null;
+          _rtHistory = RtHistory.initial(initialRt);
+          _promptController.text = project.prompt;
+          _messages.add(ChatMessage(
+            role: 'system',
+            content: 'Loaded project "${project.displayName}".',
+            timestamp: DateTime.now(),
+          ));
+        });
+      case PRefusal(refusal: final r):
+        setState(() {
+          _status = GenerationStatus.refused;
+          _refusalText = r.render();
+        });
     }
   }
 
@@ -1068,6 +1117,10 @@ class _BuilderScreenState extends State<BuilderScreen> {
                                                                 parsed: _parsed,
                                                                 refusalText: _refusalText,
                                                                 onTry: _tryExample,
+                                                                recentProjects:
+                                                                    _recentProjectSummaries,
+                                                                onLoadProject:
+                                                                    _loadProject,
                                                                 rt: _rtHistory?.current,
                                                                 onStepped: _record,
                                                                 brightness: _isDark

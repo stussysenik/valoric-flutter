@@ -12,7 +12,9 @@ import '../ir/ir.dart';
 import 'app_theme.dart';
 import 'content_edit_scope.dart';
 import 'motion.dart';
+import 'project_store.dart';
 import 'shimmer.dart';
+import 'templates.dart';
 
 enum DeviceFrame { mobile, tablet, desktop }
 
@@ -22,6 +24,11 @@ class PreviewCanvas extends StatelessWidget {
   final PApp? parsed;
   final String? refusalText;
   final ValueChanged<String>? onTry;
+
+  // Recent-projects strip: a list of previously generated projects to surface
+  // above the template gallery. Empty or null hides the strip.
+  final List<ProjectSummary>? recentProjects;
+  final void Function(String projectId)? onLoadProject;
 
   // Controlled-runtime seam. When supplied, the canvas renders the parent's
   // live [rt] (so time-travel + ledger state shows through) and reports every
@@ -51,6 +58,8 @@ class PreviewCanvas extends StatelessWidget {
     required this.parsed,
     this.refusalText,
     this.onTry,
+    this.recentProjects,
+    this.onLoadProject,
     this.rt,
     this.onStepped,
     this.brightness = Brightness.light,
@@ -77,7 +86,11 @@ class PreviewCanvas extends StatelessWidget {
       // No app yet: a loading pulse while generating, otherwise an honest empty state.
       return status == GenerationStatus.generating
           ? const _LoadingStage()
-          : _EmptyStage(onTry: onTry);
+          : _EmptyStage(
+              onTry: onTry,
+              recentProjects: recentProjects,
+              onLoadProject: onLoadProject,
+            );
     }
     // We have an app (current or previous). A persistent AnimatedSwitcher keyed on
     // the document instance crossfades between generations; while a new one generates
@@ -233,75 +246,287 @@ class _DeviceFrameState extends State<_DeviceFrame> {
   }
 }
 
+/// A lightweight summary of a project for the recent-projects strip.
+class ProjectSummary {
+  final String id;
+  final String name;
+  final DateTime updatedAt;
+
+  const ProjectSummary({
+    required this.id,
+    required this.name,
+    required this.updatedAt,
+  });
+
+  factory ProjectSummary.fromProject(Project p) => ProjectSummary(
+        id: p.id,
+        name: p.displayName,
+        updatedAt: p.updatedAt,
+      );
+}
+
 class _EmptyStage extends StatelessWidget {
   final ValueChanged<String>? onTry;
-  const _EmptyStage({this.onTry});
+  final List<ProjectSummary>? recentProjects;
+  final void Function(String projectId)? onLoadProject;
 
-  /// One example prompt per document type — each maps to a real dispatch in
-  /// `MockGenerator`, so tapping a chip builds a distinct, working app.
-  static const _examples = [
-    _Example('Landing', 'a landing page for a note-taking app'),
-    _Example('Dashboard', 'an analytics dashboard'),
-    _Example('Ecommerce', 'an ecommerce store with products'),
-    _Example('Kanban', 'a kanban board for project tracking'),
-    _Example('Chat', 'a messaging app with conversations'),
-    _Example('Fitness', 'a fitness tracker with workouts'),
-    _Example('Travel', 'a travel planner with itineraries'),
-    _Example('Real Estate', 'a real estate listing app'),
-    _Example('Restaurant', 'a restaurant menu with dishes'),
-    _Example('Crypto', 'a cryptocurrency tracker'),
-    _Example('Weather', 'a weather forecast app'),
-    _Example('Music', 'a music streaming app'),
-  ];
+  const _EmptyStage({
+    this.onTry,
+    this.recentProjects,
+    this.onLoadProject,
+  });
+
+  bool get _hasRecents =>
+      recentProjects != null && recentProjects!.isNotEmpty;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Entrance(
-          child: Icon(Icons.smartphone_outlined,
-              size: 44, color: BuilderTheme.fgFaint.withValues(alpha: 0.5)),
-        ),
-        const SizedBox(height: 14),
-        Entrance(
-          delay: const Duration(milliseconds: 80),
-          child: const Text(
-            'Synthesize a Live App',
-            style: TextStyle(color: BuilderTheme.fgMuted, fontSize: 15),
-          ),
-        ),
-        const SizedBox(height: 6),
-        Entrance(
-          delay: const Duration(milliseconds: 160),
-          child: Text(
-            'Tap a chip or describe what you want.',
-            style: TextStyle(
-                color: BuilderTheme.fgFaint.withValues(alpha: 0.7),
-                fontSize: 12),
-          ),
-        ),
-        const SizedBox(height: 18),
-        Entrance(
-          delay: const Duration(milliseconds: 240),
-          child: SizedBox(
-            height: 40,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              itemCount: _examples.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (context, i) {
-                final ex = _examples[i];
-                return Entrance(
-                  delay: Duration(milliseconds: 300 + i * 60),
-                  child: _ExampleChip(
-                    label: ex.label,
-                    onTap: onTry == null ? null : () => onTry!(ex.prompt),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              const SizedBox(height: 8),
+              // ── Hero ──────────────────────────────────────────────
+              Entrance(
+                child: Icon(
+                  Icons.auto_awesome_outlined,
+                  size: 36,
+                  color: BuilderTheme.accent.withValues(alpha: 0.6),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Entrance(
+                delay: const Duration(milliseconds: 60),
+                child: Text(
+                  'Start building',
+                  style: TextStyle(
+                    color: BuilderTheme.fg,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.3,
                   ),
-                );
-              },
+                ),
+              ),
+              const SizedBox(height: 4),
+              Entrance(
+                delay: const Duration(milliseconds: 120),
+                child: Text(
+                  'Pick a template or describe what you want.',
+                  style: TextStyle(
+                    color: BuilderTheme.fgFaint,
+                    fontSize: 12.5,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              // ── Recent projects strip ─────────────────────────────
+              if (_hasRecents) ...[
+                Entrance(
+                  delay: const Duration(milliseconds: 180),
+                  child: _RecentProjectsStrip(
+                    projects: recentProjects!,
+                    onTap: onLoadProject,
+                  ),
+                ),
+                const SizedBox(height: 20),
+              ],
+              // ── Template grid ────────────────────────────────────
+              Entrance(
+                delay: Duration(milliseconds: _hasRecents ? 300 : 180),
+                child: _TemplateGrid(
+                  onTry: onTry,
+                ),
+              ),
+              const SizedBox(height: 24),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Horizontal strip of recent projects — each card loads the project on tap.
+class _RecentProjectsStrip extends StatelessWidget {
+  final List<ProjectSummary> projects;
+  final void Function(String projectId)? onTap;
+
+  const _RecentProjectsStrip({
+    required this.projects,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = BuilderTheme.fgOf(context);
+    final fgMuted = BuilderTheme.fgMutedOf(context);
+    final border = BuilderTheme.borderOf(context);
+    final panelRaised = BuilderTheme.panelRaisedOf(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 8),
+          child: Text(
+            'RECENT',
+            style: TextStyle(
+              color: fgMuted,
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.2,
             ),
+          ),
+        ),
+        SizedBox(
+          height: 72,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: projects.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (context, i) {
+              final p = projects[i];
+              return SpringPress(
+                onTap: onTap == null ? null : () => onTap!(p.id),
+                child: Container(
+                  width: 140,
+                  height: 68,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: panelRaised,
+                    borderRadius: BorderRadius.circular(BuilderTheme.radiusCard),
+                    border: Border.all(color: border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.description_outlined,
+                        size: 14,
+                        color: BuilderTheme.accent,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        p.name,
+                        style: TextStyle(
+                          color: fg,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        _relativeTime(p.updatedAt),
+                        style: TextStyle(
+                          color: fgMuted,
+                          fontSize: 9,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _relativeTime(DateTime t) {
+    final diff = DateTime.now().difference(t);
+    if (diff.inMinutes < 1) return 'Just now';
+    if (diff.inHours < 1) return '${diff.inMinutes}m ago';
+    if (diff.inDays < 1) return '${diff.inHours}h ago';
+    if (diff.inDays < 7) return '${diff.inDays}d ago';
+    return '${t.month}/${t.day}';
+  }
+}
+
+/// Responsive grid of template cards — 4 columns on wide, 2 on narrow.
+class _TemplateGrid extends StatelessWidget {
+  final ValueChanged<String>? onTry;
+
+  const _TemplateGrid({this.onTry});
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = BuilderTheme.fgOf(context);
+    final fgMuted = BuilderTheme.fgMutedOf(context);
+    final border = BuilderTheme.borderOf(context);
+    final panelRaised = BuilderTheme.panelRaisedOf(context);
+    final accent = BuilderTheme.accent;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 10),
+          child: Text(
+            'TEMPLATES',
+            style: TextStyle(
+              color: fgMuted,
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.2,
+            ),
+          ),
+        ),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final cols = constraints.maxWidth > 560 ? 4 : 2;
+              final chunked = <List<AppTemplate>>[];
+              for (var i = 0; i < templateGallery.length; i += cols) {
+                chunked.add(templateGallery.sublist(
+                  i,
+                  i + cols > templateGallery.length
+                      ? templateGallery.length
+                      : i + cols,
+                ));
+              }
+              return Column(
+                children: [
+                  for (var row = 0; row < chunked.length; row++) ...[
+                    if (row > 0) const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        for (var col = 0; col < chunked[row].length; col++) ...[
+                          if (col > 0) const SizedBox(width: 8),
+                          Expanded(
+                            child: Entrance(
+                              delay: Duration(milliseconds: 60 * (row * cols + col)),
+                              child: _TemplateCard(
+                                template: chunked[row][col],
+                                fg: fg,
+                                fgMuted: fgMuted,
+                                border: border,
+                                panelRaised: panelRaised,
+                                accent: accent,
+                                onTap:
+                                    onTry == null ? null : () => onTry!(chunked[row][col].prompt),
+                              ),
+                            ),
+                          ),
+                        ],
+                        // Pad incomplete last row
+                        for (var p = chunked[row].length; p < cols; p++)
+                          const Expanded(child: SizedBox()),
+                      ],
+                    ),
+                  ],
+                ],
+              );
+            },
           ),
         ),
       ],
@@ -309,37 +534,78 @@ class _EmptyStage extends StatelessWidget {
   }
 }
 
-class _Example {
-  final String label;
-  final String prompt;
-  const _Example(this.label, this.prompt);
-}
-
-class _ExampleChip extends StatelessWidget {
-  final String label;
+class _TemplateCard extends StatelessWidget {
+  final AppTemplate template;
+  final Color fg;
+  final Color fgMuted;
+  final Color border;
+  final Color panelRaised;
+  final Color accent;
   final VoidCallback? onTap;
-  const _ExampleChip({required this.label, this.onTap});
+
+  const _TemplateCard({
+    required this.template,
+    required this.fg,
+    required this.fgMuted,
+    required this.border,
+    required this.panelRaised,
+    required this.accent,
+    this.onTap,
+  });
+
+  IconData get _icon => switch (template.icon) {
+        'dashboard_outlined' => Icons.dashboard_outlined,
+        'checklist_outlined' => Icons.checklist_outlined,
+        'storefront_outlined' => Icons.storefront_outlined,
+        'chat_outlined' => Icons.chat_bubble_outline,
+        'rocket_launch_outlined' => Icons.rocket_launch_outlined,
+        'settings_outlined' => Icons.settings_outlined,
+        'person_outline' => Icons.person_outline,
+        'article_outlined' => Icons.article_outlined,
+        _ => Icons.widgets_outlined,
+      };
 
   @override
   Widget build(BuildContext context) {
-    final enabled = onTap != null;
     return SpringPress(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        alignment: Alignment.center,
+        height: 96,
+        padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: BuilderTheme.panelRaised,
-          borderRadius: BorderRadius.circular(9),
-          border: Border.all(color: BuilderTheme.border),
+          color: panelRaised,
+          borderRadius: BorderRadius.circular(BuilderTheme.radiusCard),
+          border: Border.all(color: border),
         ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: enabled ? BuilderTheme.fg : BuilderTheme.fgFaint,
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(_icon, size: 18, color: accent),
+            const SizedBox(height: 8),
+            Text(
+              template.name,
+              style: TextStyle(
+                color: fg,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 2),
+            Expanded(
+              child: Text(
+                template.description,
+                style: TextStyle(
+                  color: fgMuted,
+                  fontSize: 9.5,
+                  height: 1.3,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
         ),
       ),
     );

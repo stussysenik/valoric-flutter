@@ -82,11 +82,11 @@ void main() {
     await tester.pumpAndSettle();
     await _enableAdvanced(tester);
 
-    // The empty state shows example chips — one per document type.
-    expect(find.text('Dashboard'), findsOneWidget);
+    // The empty state shows template cards — one per document type.
+    expect(find.text('Analytics Dashboard'), findsOneWidget);
 
-    // Tapping "Dashboard" drops its prompt into the rail and runs it.
-    await tester.tap(find.text('Dashboard'));
+    // Tapping "Analytics Dashboard" drops its prompt into the rail and runs it.
+    await tester.tap(find.text('Analytics Dashboard'));
     await tester.pump(); // start generating
     await tester.pumpAndSettle();
 
@@ -94,7 +94,7 @@ void main() {
     // history, so assert the rail's TextField value, not a rendered count),
     // and the preview rendered.
     final rail = tester.widget<TextField>(find.byType(TextField));
-    expect(rail.controller!.text, 'an analytics dashboard');
+    expect(rail.controller!.text, contains('analytics dashboard'));
     expect(find.text('Generated'), findsOneWidget);
   });
 
