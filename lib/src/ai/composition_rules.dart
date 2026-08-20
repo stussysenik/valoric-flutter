@@ -1,3 +1,5 @@
+import '../ir/ir.dart';
+
 // The composition algorithm — the moat.
 //
 // Flutter's ecosystem is massive: thousands of packages, multiple state patterns
@@ -276,6 +278,27 @@ class CompositionRules {
       features: features,
       allPackages: packageSet.toList()..sort(),
       primary: primary,
+    );
+  }
+
+  /// Serialize an [AppArchitecture] decision into the IR [Architecture]
+  /// algebra the project emitter consumes. Bridges the composition module
+  /// (which owns the decision) to the kernel's export format without the
+  /// emitter knowing about [StatePattern]. `StatePattern.name` already emits
+  /// the parser's canonical `'riverpod'`/`'bloc'` strings, so the result
+  /// round-trips through gate 1 unchanged.
+  static Architecture toIrArchitecture(AppArchitecture decision) {
+    return Architecture(
+      primary: decision.primary.name,
+      patterns: [
+        for (final f in decision.features)
+          PatternRef(
+            feature: f.feature,
+            pattern: f.pattern.name,
+            reason: f.reason,
+          ),
+      ],
+      packages: decision.allPackages,
     );
   }
 

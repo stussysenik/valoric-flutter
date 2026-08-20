@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:valoric/src/ai/composition_rules.dart';
+import 'package:valoric/src/canonical/json_value.dart';
+import 'package:valoric/src/ir/ir.dart';
 
 void main() {
   group('CompositionRules.analyze', () {
@@ -145,6 +147,50 @@ void main() {
       expect(section, contains('"primary"'));
       expect(section, contains('"patterns"'));
       expect(section, contains('"packages"'));
+    });
+  });
+
+  group('CompositionRules.toIrArchitecture', () {
+    test('maps primary pattern name to the IR algebra', () {
+      final decision = CompositionRules.analyze('A simple dashboard');
+      final ir = CompositionRules.toIrArchitecture(decision);
+      expect(ir.primary, decision.primary.name);
+      expect(ir.primary, 'riverpod');
+    });
+
+    test('maps every feature to a PatternRef with canonical names', () {
+      final decision = CompositionRules.analyze(
+          'A multi-step wizard with a dashboard and API fetching');
+      final ir = CompositionRules.toIrArchitecture(decision);
+      expect(ir.patterns.length, decision.features.length);
+      for (final ref in ir.patterns) {
+        expect({'riverpod', 'bloc'}, contains(ref.pattern),
+            reason: '${ref.feature} pattern must be a canonical name');
+        expect(ref.reason, isNotEmpty);
+      }
+    });
+
+    test('BLoC prompt yields bloc primary + flutter_bloc package', () {
+      final ir = CompositionRules.toIrArchitecture(
+          CompositionRules.analyze('real-time chat with live sync'));
+      expect(ir.primary, 'bloc');
+      expect(ir.packages, contains('flutter_bloc'));
+    });
+
+    test('carries the full package list', () {
+      final decision = CompositionRules.analyze(
+          'A dashboard with forms and REST API data fetching');
+      final ir = CompositionRules.toIrArchitecture(decision);
+      expect(ir.packages, decision.allPackages);
+    });
+
+    test('serializes through toJsonValue without losing data', () {
+      final ir = CompositionRules.toIrArchitecture(
+          CompositionRules.analyze('multi-step checkout flow'));
+      final json = ir.toJsonValue();
+      expect(json['primary'], isNotNull);
+      final patterns = json['patterns'] as JArray;
+      expect(patterns.items.length, greaterThanOrEqualTo(1));
     });
   });
 

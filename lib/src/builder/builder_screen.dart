@@ -24,6 +24,7 @@ import '../cloud/credit_system.dart';
 import '../canonical/canonical.dart';
 import '../canonical/json_value.dart';
 import '../ai/cerebras_generator.dart';
+import '../ai/composition_rules.dart';
 import '../ai/enhanced_mock_generator.dart';
 import '../ai/generator.dart';
 import 'buy_credits_sheet.dart';
@@ -363,9 +364,21 @@ class _BuilderScreenState extends State<BuilderScreen> {
       if (!mounted) return;
       switch (parsed) {
         case PApp(app: final app):
-          final initialRt = Eval.init(app);
-          final diffSummary = _computeDiff(_previousApp, app);
-          final nodeCount = _countNodes(app);
+          // D4: populate the optional architecture annotation from the
+          // composition algorithm when the generator didn't emit one. The
+          // mock generator (and a live run that omits the key) produce no
+          // annotation, so every export still carries a real, prompt-derived
+          // architecture — Riverpod by default, BLoC where the prompt earns it.
+          final appWithArch = app.architecture == null
+              ? Ir.withArchitecture(
+                  app,
+                  CompositionRules.toIrArchitecture(
+                      CompositionRules.analyze(text)),
+              )
+              : app;
+          final initialRt = Eval.init(appWithArch);
+          final diffSummary = _computeDiff(_previousApp, appWithArch);
+          final nodeCount = _countNodes(appWithArch);
 
           // B2B: persist the IR to ProjectStore + link to the SaaS project so
           // the dashboard's project card can reopen this exact document and
@@ -384,17 +397,17 @@ class _BuilderScreenState extends State<BuilderScreen> {
           final assistantMsg = ChatMessage(
             role: 'assistant',
             content: 'App generated successfully. '
-                '${app.cells.length} cells, $nodeCount nodes.',
+                '${appWithArch.cells.length} cells, $nodeCount nodes.',
             timestamp: DateTime.now(),
-            cellCount: app.cells.length,
+            cellCount: appWithArch.cells.length,
             nodeCount: nodeCount,
             diffSummary: diffSummary,
           );
           setState(() {
             _status = GenerationStatus.ready;
             _rawJson = generated.json;
-            _parsed = PApp(app);
-            _previousApp = app;
+            _parsed = PApp(appWithArch);
+            _previousApp = appWithArch;
             _refusalText = null;
             _rtHistory = (_rtHistory ?? RtHistory.initial(initialRt))
                 .push(

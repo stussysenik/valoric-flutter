@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:valoric/src/ai/generator.dart';
 import 'package:valoric/src/ai/mock_generator.dart';
 import 'package:valoric/src/builder/builder_screen.dart';
+import 'package:valoric/src/builder/preview_canvas.dart';
 import 'package:valoric/src/builder/realtime_hud.dart';
 
 /// A generator whose document always fails Gate 1 (invalid measure token),
@@ -96,6 +97,39 @@ void main() {
     final rail = tester.widget<TextField>(find.byType(TextField));
     expect(rail.controller!.text, contains('analytics dashboard'));
     expect(find.text('Generated'), findsOneWidget);
+  });
+
+  testWidgets('generation populates the architecture annotation (D4)',
+      (tester) async {
+    // The MockGenerator emits IR with NO architecture key. The builder must
+    // populate it from the composition algorithm at generation time, so every
+    // export carries a real, prompt-derived architecture.
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: BuilderScreen(generator: MockGenerator())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _enableAdvanced(tester);
+
+    await tester.enterText(
+        find.byType(TextField), 'a multi-step onboarding wizard');
+    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Generated'), findsOneWidget);
+
+    // The preview canvas holds the parsed app — its annotation must now be
+    // non-null and reflect the prompt (multi-step → BLoC).
+    final canvas = tester.widget<PreviewCanvas>(find.byType(PreviewCanvas));
+    final arch = canvas.parsed?.app.architecture;
+    expect(arch, isNotNull);
+    expect(arch!.patterns, isNotEmpty);
+    expect(
+        arch.patterns.any((p) =>
+            p.feature == 'Multi-step flow' && p.pattern == 'bloc'),
+        isTrue);
   });
 
   testWidgets('a refused document surfaces the refusal, not a blank', (tester) async {
