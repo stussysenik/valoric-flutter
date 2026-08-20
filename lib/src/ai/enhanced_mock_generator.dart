@@ -401,6 +401,14 @@ class EnhancedMockGenerator implements Generator {
     if (edge.containsKey('dst')) {
       result['dst'] = '$prefix${edge['dst']}';
     }
+    // `src` is a cell id when it's a bare name (opt1, backlog-n); field-path
+    // references (`.title`, `.points`) start with `.` and must stay untouched.
+    if (edge.containsKey('src')) {
+      final src = edge['src'];
+      if (src is String && !src.startsWith('.')) {
+        result['src'] = '$prefix$src';
+      }
+    }
     return result;
   }
 
@@ -409,6 +417,21 @@ class EnhancedMockGenerator implements Generator {
     final result = <String, dynamic>{...cell};
     if (cell.containsKey('id')) {
       result['id'] = '$prefix${cell['id']}';
+    }
+    // Count/aggregate cells read their source via `from.of.cell`; that reference
+    // must track the prefixed column/list cell id or the edge dangles.
+    final from = cell['from'];
+    if (from is Map && from.containsKey('of')) {
+      final of = from['of'];
+      if (of is Map && of.containsKey('cell')) {
+        final ref = of['cell'];
+        if (ref is String && !ref.startsWith('.')) {
+          result['from'] = {
+            ...from,
+            'of': {'cell': '$prefix$ref'},
+          };
+        }
+      }
     }
     return result;
   }

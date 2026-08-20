@@ -1,7 +1,6 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:valoric/src/corpus/todos_corpus.dart';
 import 'package:valoric/src/emit/emit.dart';
 import 'package:valoric/src/ir/parse.dart';
 import 'package:valoric/src/ir/ir.dart';
@@ -37,9 +36,7 @@ void main() {
 }
 
 App _app() {
-  final bytes = File('/Users/s3nik/Desktop/valoric/kernel/corpus/todos.json')
-      .readAsStringSync();
-  final parsed = parseApp(bytes);
+  final parsed = parseApp(kTodosCorpus);
   switch (parsed) {
     case PRefusal(refusal: final r):
       fail('parse refused: gate ${r.gate} at "${r.path}": ${r.msg}');

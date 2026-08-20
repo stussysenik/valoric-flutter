@@ -71,7 +71,7 @@ Never _g2(String path, String msg) => throw Refusal(Gate.g2Graph, path, msg);
 /// throughout, so the refusal returned is the first one in document order.
 App _app(JsonValue? v) {
   final o = _obj(v, '\$');
-  _keys(o, '', ['cells', 'edges', 'root', 'v'], ['clock']);
+  _keys(o, '', ['cells', 'edges', 'root', 'v'], ['clock', 'architecture']);
   final cellsJson = _arr(o['cells'], 'cells');
   final cells = [
     for (var i = 0; i < cellsJson.length; i++) _cell(cellsJson[i], 'cells[$i]')
@@ -87,7 +87,46 @@ App _app(JsonValue? v) {
   final root = _node(o['root'], 'root', cellTy);
   final ver = _int(o['v'], 'v');
   final clock = o['clock'] == null ? null : _str(o['clock'], 'clock');
-  return App(ver, cells, edges, root, clock: clock);
+  final architecture =
+      o['architecture'] == null ? null : _architecture(o['architecture'], 'architecture');
+  return App(ver, cells, edges, root, clock: clock, architecture: architecture);
+}
+
+/// Read the optional `architecture` annotation. Strict: closed `primary`
+/// spelling, every pattern ref well-formed. A malformed annotation fails gate 1
+/// (refused), never silently dropped — the export is only as sound as its metadata.
+Architecture _architecture(JsonValue? v, String path) {
+  final o = _obj(v, path);
+  _keys(o, path, ['primary', 'patterns', 'packages'], []);
+  final primary = _str(o['primary'], '$path.primary');
+  if (primary != 'riverpod' && primary != 'bloc') {
+    _g1(path, 'architecture.primary must be "riverpod" or "bloc"');
+  }
+  final patternsJson = _arr(o['patterns'], '$path.patterns');
+  final patterns = <PatternRef>[];
+  for (var i = 0; i < patternsJson.length; i++) {
+    patterns.add(_patternRef(patternsJson[i], '$path.patterns[$i]'));
+  }
+  final packagesJson = _arr(o['packages'], '$path.packages');
+  final packages = <String>[];
+  for (var i = 0; i < packagesJson.length; i++) {
+    packages.add(_str(packagesJson[i], '$path.packages[$i]'));
+  }
+  return Architecture(primary: primary, patterns: patterns, packages: packages);
+}
+
+PatternRef _patternRef(JsonValue? v, String path) {
+  final o = _obj(v, path);
+  _keys(o, path, ['feature', 'pattern', 'reason'], []);
+  final pattern = _str(o['pattern'], '$path.pattern');
+  if (pattern != 'riverpod' && pattern != 'bloc') {
+    _g1(path, 'pattern.pattern must be "riverpod" or "bloc"');
+  }
+  return PatternRef(
+    feature: _str(o['feature'], '$path.feature'),
+    pattern: pattern,
+    reason: _str(o['reason'], '$path.reason'),
+  );
 }
 
 Cell _cell(JsonValue? v, String path) {

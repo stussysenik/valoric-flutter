@@ -7,6 +7,13 @@ analyzer:
     strict-raw-types: true
   exclude:
     - example/**
+    - build/**
+    - android/**
+    - ios/**
+    - web/**
+    - windows/**
+    - macos/**
+    - linux/**
 
 linter:
   rules:

@@ -8,6 +8,7 @@
 // Core formula: state = fold(ledger). An App is immutable data; a runtime folds
 // expression evaluation over it. No object holds hidden state.
 
+import '../canonical/json_value.dart';
 import '../scale/style.dart';
 
 // [a-z][a-z0-9-]{0,63}; unique per tree. A distinct type would only ever be
@@ -487,8 +488,45 @@ class App {
   // Time is a value the document names, never a service the runtime owns: one
   // TInt cell holds elapsed milliseconds and the caller supplies every delta.
   final String? clock;
+  // Architecture metadata for project export. The canvas renderer ignores it;
+  // the project emitter reads it. Optional + default-null so old documents with
+  // no annotation keep their existing meaning.
+  final Architecture? architecture;
 
-  const App(this.v, this.cells, this.edges, this.root, {this.clock});
+  const App(this.v, this.cells, this.edges, this.root, {this.clock, this.architecture});
+}
+
+/// A single architecture decision for one feature within the generated app —
+/// which state pattern backs it and why. Part of the optional [Architecture]
+/// annotation the project emitter consumes (see project_emitter.dart).
+class PatternRef {
+  final String feature;
+  final String pattern;
+  final String reason;
+  const PatternRef({required this.feature, required this.pattern, required this.reason});
+
+  JsonObject toJsonValue() => JsonObject({
+        'feature': JString(feature),
+        'pattern': JString(pattern),
+        'reason': JString(reason),
+      });
+}
+
+/// The optional architecture annotation on an [App]. Carries the primary state
+/// pattern, the per-feature [PatternRef] decisions, and the resulting package
+/// list. Default-null on [App]; when null the project emitter defaults every
+/// feature to Riverpod (the composition algorithm's default).
+class Architecture {
+  final String primary;
+  final List<PatternRef> patterns;
+  final List<String> packages;
+  const Architecture({required this.primary, required this.patterns, required this.packages});
+
+  JsonObject toJsonValue() => JsonObject({
+        'primary': JString(primary),
+        'patterns': JArray([for (final p in patterns) p.toJsonValue()]),
+        'packages': JArray([for (final s in packages) JString(s)]),
+      });
 }
 
 class Refusal {
@@ -1355,6 +1393,19 @@ class Ir {
         a.edges.map(copyEdge).toList(),
         copyNode(root),
         clock: a.clock,
+        architecture: a.architecture,
+      );
+
+  /// Rebuild [a] with a swapped [architecture] annotation. Used by the inspector
+  /// pattern-swap (T8): toggling Riverpod↔BLoC re-annotates without regenerating
+  /// the whole document, then the emitter re-reads the new pattern.
+  static App withArchitecture(App a, Architecture? architecture) => App(
+        a.v,
+        a.cells.map(copyCell).toList(),
+        a.edges.map(copyEdge).toList(),
+        copyNode(a.root),
+        clock: a.clock,
+        architecture: architecture,
       );
 
   // The sanctioned assembly for a caller that holds every part: parts in, an App

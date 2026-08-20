@@ -21,6 +21,8 @@ import 'package:http/http.dart' as http;
 
 import '../cloud/convex_client.dart';
 import '../cloud/credit_system.dart';
+import '../canonical/canonical.dart';
+import '../canonical/json_value.dart';
 import '../ai/cerebras_generator.dart';
 import '../ai/enhanced_mock_generator.dart';
 import '../ai/generator.dart';
@@ -29,7 +31,9 @@ import 'convex_session.dart';
 import 'credit_balance_widget.dart';
 import 'sign_in_gate.dart';
 import '../emit/dart_code_gen.dart';
+import '../emit/project_emitter.dart';
 import '../emit/web_emit.dart';
+import 'project_export.dart';
 import '../eval/eval.dart';
 import '../eval/history.dart';
 import '../ir/ir.dart' hide Path;
@@ -39,6 +43,8 @@ import 'project_store.dart';
 import 'dart:ui' as ui;
 import 'app_theme.dart';
 import 'chat_ai_panel.dart';
+import 'semantic_inspector.dart';
+import 'dashboard_overview.dart';
 import 'component_library.dart';
 import 'drag_canvas.dart';
 import 'motion.dart';
@@ -71,7 +77,12 @@ class BuilderScreen extends StatefulWidget {
     this.saasProjectId,
     this.projectStore,
     this.initialRawJson,
+    this.hideSignIn = false,
   });
+
+  /// When embedded in a host that owns its own account sign-in (RootScaffold),
+  /// suppress the top-bar Convex sign-in button so the two never collide.
+  final bool hideSignIn;
 
   @override
   State<BuilderScreen> createState() => _BuilderScreenState();
@@ -94,10 +105,13 @@ class _BuilderScreenState extends State<BuilderScreen> {
   String? _selectedNodeId;
   late ArchitectureGraph _graph = valoricGraph;
 
-  // The center is split into two projections: the live generated app (Preview,
-  // default) and the architecture node graph (Graph). A tab strip switches.
+  // The center is split into projections of the generated app. A segmented tab
+  // strip switches between them; selecting one clears the others (mutually
+  // exclusive). Preview (the canvas) is the default.
   bool _showGraph = false;
   bool _showWeb = false;
+  bool _showEditor = false; // semantic inspector (content tree + state machine)
+  bool _showDashboard = false; // app overview
 
   // Visual mode (default) vs Code mode.
   bool _codeMode = false;
@@ -127,6 +141,20 @@ class _BuilderScreenState extends State<BuilderScreen> {
   bool _showSignInGate = false;
 
   bool get _isLiveGenerator => widget.generator is CerebrasGenerator;
+
+  // A single string describing which center projection is showing — the
+  // AnimatedSwitcher keys off it, so switching modes cross-fades fluidly.
+  String get _centerModeKey => _codeMode
+      ? 'code'
+      : _showWeb
+          ? 'web'
+          : _showGraph
+              ? 'graph'
+              : _showEditor
+                  ? 'editor'
+                  : _showDashboard
+                      ? 'dashboard'
+                      : 'preview';
 
   @override
   void initState() {
@@ -469,6 +497,111 @@ class _BuilderScreenState extends State<BuilderScreen> {
     setState(() => _messages.add(msg));
   }
 
+  /// Exports the full architecture-aware Flutter project as a zip. Credit-gated
+  /// on the live generator (same cost as a generation); mock is free.
+  void _exportProject() {
+    final app = _parsed?.app;
+    if (app == null) return;
+
+    const cost = CreditCost.generate; // Export is one generation's worth.
+
+    if (_isLiveGenerator) {
+      final userId = _session.userId;
+      if (userId == null) {
+        setState(() => _showSignInGate = true);
+        return;
+      }
+      if ((_balance ?? 0) < cost) {
+        setState(() {
+          _status = GenerationStatus.error;
+          _refusalText = 'Not enough credits. You have ${_balance ?? 0} credits. '
+              'Export costs $cost credits.';
+        });
+        return;
+      }
+    }
+
+    final zipData = ProjectExport.buildZip(app);
+    if (zipData.isEmpty) return;
+    ProjectExport.downloadZip(app);
+    _addOutputToProject('Project export', 'zip', '${zipData.length} bytes');
+    final fileCount = ProjectEmitter(app).emit().length;
+    final msg = ChatMessage(
+      role: 'system',
+      content: 'Exported Flutter project ($fileCount files) — downloaded as a zip. '
+          'Unzip and run `flutter run`.',
+      timestamp: DateTime.now(),
+    );
+    setState(() => _messages.add(msg));
+
+    // Burn credits for a successful live export (mirrors _generate's burn).
+    if (_isLiveGenerator) {
+      final userId = _session.userId;
+      final client = _convex;
+      if (userId != null && client != null) {
+        client
+            .burnCredits(userId: userId, operation: 'export_project')
+            .then((result) {
+          if (mounted) setState(() => _balance = result['newBalance'] as int?);
+        }).catchError((_) {
+          _refreshBalance();
+        });
+      }
+    }
+  }
+
+  /// Re-annotates the current document with a tweaked [app] (inspector
+  /// pattern-swap, T8) and re-renders — no LLM round-trip. Patches the
+  /// `architecture` key in the raw JSON so the next generation's `prior`
+  /// carries the tweak, then re-parses and re-projects into state.
+  void _reannotate(App app) {
+    final prevRaw = _rawJson;
+    String? newRaw;
+    if (prevRaw != null) {
+      try {
+        final doc = Canonical.parse(prevRaw);
+        if (doc is JsonObject) {
+          final map = Map<String, JsonValue>.from(doc.map);
+          if (app.architecture != null) {
+            map['architecture'] = app.architecture!.toJsonValue();
+          } else {
+            map.remove('architecture');
+          }
+          newRaw = Canonical.serialize(JsonObject(map));
+        }
+      } catch (_) {
+        // If the prior raw JSON can't be patched (e.g. it predates the
+        // annotation), fall back to re-serializing is not possible without a
+        // full encoder — leave rawJson as-is; the preview still updates.
+      }
+    }
+
+    final parsed = parseApp(newRaw ?? prevRaw ?? '');
+    switch (parsed) {
+      case PApp(app: final reApp):
+        if (!mounted) return;
+        setState(() {
+          _parsed = PApp(reApp);
+          if (newRaw != null) _rawJson = newRaw;
+          _refusalText = null;
+        });
+
+        // Reflect the tweak in the chat as a system event.
+        final arch = reApp.architecture;
+        final summary = arch == null
+            ? 'Architecture annotation removed.'
+            : 'Architecture set to ${arch.primary} (${arch.patterns.length} feature(s)).';
+        _messages.add(ChatMessage(
+          role: 'system',
+          content: 'Tweak applied: $summary',
+          timestamp: DateTime.now(),
+        ));
+      case PRefusal():
+        // Re-parse failed (shouldn't happen — we edited a previously valid
+        // document); leave state untouched so the user can keep working.
+    }
+  }
+
   /// Records an emitted asset to the active SaaS project's output list. No-op
   /// when the builder was opened outside a SaaS project (standalone mode).
   void _addOutputToProject(String name, String emitTarget, String content) {
@@ -593,6 +726,16 @@ class _BuilderScreenState extends State<BuilderScreen> {
     if (h == null || at == null) return;
     final stepped = Eval.pulse(h.current, [Write(at, VStr(viewId))]);
     _record(DevTeleported(viewId), stepped);
+  }
+
+  // Fires a semantic transition: a button (by id) is pressed through the same
+  // Eval.press the canvas uses, so navigating from the semantic inspector or the
+  // dashboard's state-machine view behaves identically to tapping the button.
+  void _fireTransition(String buttonId, String label) {
+    final h = _rtHistory;
+    if (h == null) return;
+    final stepped = Eval.press(h.current, buttonId);
+    _record(DevPressed(buttonId, label), stepped);
   }
 
   void _jumpHistory(int index) {
@@ -777,6 +920,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
                         onOpenPalette: _openPalette,
                         onExport: _parsed != null ? _exportHtml : null,
                         onExportDart: _parsed != null ? _exportDart : null,
+                        onExportProject: _parsed != null ? _exportProject : null,
                         onOpenTemplates: _openTemplates,
                         balance: _balance,
                         creditsLoading: _creditsLoading,
@@ -785,8 +929,11 @@ class _BuilderScreenState extends State<BuilderScreen> {
                         isDragMode: _dragMode,
                         onBuyCredits:
                             _session.isSignedIn ? _showBuyCredits : null,
-                        onSignIn:
-                            _session.isSignedIn ? null : () => _signIn(),
+                        onSignIn: widget.hideSignIn
+                            ? null
+                            : _session.isSignedIn
+                                ? null
+                                : () => _signIn(),
                         onToggleMode: () => setState(() => _dragMode = !_dragMode),
                       ),
                       const Divider(height: 1),
@@ -808,6 +955,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
                                 parsed: _parsed,
                                 onSelectNode: (id) => setState(() => _selectedNodeId = id),
                                 onInsertComponent: _insertComponent,
+                                onReannotate: _reannotate,
                               ),
                             ),
                             const VerticalDivider(width: 1),
@@ -816,15 +964,42 @@ class _BuilderScreenState extends State<BuilderScreen> {
                               child: Column(
                                 children: [
                                   _CenterTabStrip(
+                                    hasDocument: _rtHistory != null,
                                     showGraph: _showGraph,
                                     onToggle: (g) => setState(() {
                                       _showGraph = g;
-                                      if (g) _showWeb = false;
+                                      if (g) {
+                                        _showWeb = false;
+                                        _showEditor = false;
+                                        _showDashboard = false;
+                                      }
                                     }),
                                     showWeb: _showWeb,
                                     onToggleWeb: (v) => setState(() {
                                       _showWeb = v;
-                                      if (v) _showGraph = false;
+                                      if (v) {
+                                        _showGraph = false;
+                                        _showEditor = false;
+                                        _showDashboard = false;
+                                      }
+                                    }),
+                                    showEditor: _showEditor,
+                                    onToggleEditor: (v) => setState(() {
+                                      _showEditor = v;
+                                      if (v) {
+                                        _showGraph = false;
+                                        _showWeb = false;
+                                        _showDashboard = false;
+                                      }
+                                    }),
+                                    showDashboard: _showDashboard,
+                                    onToggleDashboard: (v) => setState(() {
+                                      _showDashboard = v;
+                                      if (v) {
+                                        _showGraph = false;
+                                        _showWeb = false;
+                                        _showEditor = false;
+                                      }
                                     }),
                                     codeMode: _codeMode,
                                     onToggleCodeMode: () {
@@ -837,33 +1012,80 @@ class _BuilderScreenState extends State<BuilderScreen> {
                                     onDeviceChanged: (d) => setState(() => _device = d),
                                   ),
                                   Expanded(
-                                    child: _codeMode
-                                        ? _buildCodeEditor()
-                                        : _showWeb
-                                            ? _buildWebPreview()
-                                            : _showGraph
-                                                ? GraphCanvas(
-                                                    selectedId: _selectedNodeId,
-                                                    onSelectNode: (id) => setState(
-                                                        () => _selectedNodeId = id),
-                                                  )
-                                                : PreviewCanvas(
-                                                    device: _device,
-                                                    status: _status,
-                                                    parsed: _parsed,
-                                                    refusalText: _refusalText,
-                                                    onTry: _tryExample,
-                                                    rt: _rtHistory?.current,
-                                                    onStepped: _record,
-                                                    brightness: _isDark
-                                                        ? Brightness.dark
-                                                        : Brightness.light,
-                                                    contentEditEnabled: _contentEditEnabled,
-                                                    contentOverrides: _contentOverrides,
-                                                    onContentTextChanged: (id, text) =>
-                                                        setState(() =>
-                                                            _contentOverrides[id] = text),
-                                                  ),
+                                    child: AnimatedSwitcher(
+                                      duration: const Duration(milliseconds: 280),
+                                      switchInCurve: Curves.easeOutCubic,
+                                      switchOutCurve: Curves.easeInCubic,
+                                      transitionBuilder: (child, animation) {
+                                        final offset = Tween<Offset>(
+                                          begin: const Offset(0.02, 0),
+                                          end: Offset.zero,
+                                        ).animate(animation);
+                                        return SlideTransition(
+                                          position: offset,
+                                          child: FadeTransition(
+                                            opacity: animation,
+                                            child: child,
+                                          ),
+                                        );
+                                      },
+                                      child: KeyedSubtree(
+                                        key: ValueKey(_centerModeKey),
+                                        child: _codeMode
+                                            ? _buildCodeEditor()
+                                            : _showWeb
+                                                ? _buildWebPreview()
+                                                : _showGraph
+                                                    ? GraphCanvas(
+                                                        selectedId: _selectedNodeId,
+                                                        onSelectNode: (id) => setState(
+                                                            () => _selectedNodeId = id),
+                                                      )
+                                                    : _showEditor
+                                                        ? SemanticInspector(
+                                                            rt: _rtHistory?.current,
+                                                            selectedNodeId:
+                                                                _selectedNodeId,
+                                                            onSelect: (id) => setState(
+                                                                () =>
+                                                                    _selectedNodeId =
+                                                                        id),
+                                                            onFireTransition:
+                                                                _fireTransition,
+                                                          )
+                                                        : _showDashboard
+                                                            ? DashboardOverview(
+                                                                rt: _rtHistory
+                                                                    ?.current,
+                                                                history: _rtHistory,
+                                                                onTeleport: _teleport,
+                                                                onJumpHistory:
+                                                                    _jumpHistory,
+                                                              )
+                                                            : PreviewCanvas(
+                                                                device: _device,
+                                                                status: _status,
+                                                                parsed: _parsed,
+                                                                refusalText: _refusalText,
+                                                                onTry: _tryExample,
+                                                                rt: _rtHistory?.current,
+                                                                onStepped: _record,
+                                                                brightness: _isDark
+                                                                    ? Brightness.dark
+                                                                    : Brightness.light,
+                                                                contentEditEnabled:
+                                                                    _contentEditEnabled,
+                                                                contentOverrides:
+                                                                    _contentOverrides,
+                                                                onContentTextChanged:
+                                                                    (id, text) => setState(
+                                                                        () =>
+                                                                            _contentOverrides[
+                                                                                id] =
+                                                                                text),
+                                                              ),
+                                      ),
+                                    ),
                                   ),
                                 ],
                               ),
@@ -1060,6 +1282,7 @@ class _TopBar extends StatelessWidget {
   final VoidCallback onOpenPalette;
   final VoidCallback? onExport;
   final VoidCallback? onExportDart;
+  final VoidCallback? onExportProject;
   final VoidCallback onOpenTemplates;
   final int? balance;
   final bool creditsLoading;
@@ -1077,6 +1300,7 @@ class _TopBar extends StatelessWidget {
     required this.onOpenPalette,
     this.onExport,
     this.onExportDart,
+    this.onExportProject,
     required this.onOpenTemplates,
     this.balance,
     this.creditsLoading = false,
@@ -1170,6 +1394,9 @@ class _TopBar extends StatelessWidget {
           // Export Dart
           if (hasApp)
             _iconButton(Icons.code_outlined, fgMuted, onExportDart),
+          // Export full Flutter project (zip)
+          if (hasApp)
+            _iconButton(Icons.folder_zip_outlined, fgMuted, onExportProject),
           // Credit balance + buy button (live generator only).
           if (isLiveGenerator) ...[
             const SizedBox(width: 12),
@@ -1283,12 +1510,14 @@ class _LeftPanel extends StatelessWidget {
   final PApp? parsed;
   final ValueChanged<String?> onSelectNode;
   final void Function(String promptSnippet) onInsertComponent;
+  final void Function(App) onReannotate;
 
   const _LeftPanel({
     required this.selectedNodeId,
     required this.parsed,
     required this.onSelectNode,
     required this.onInsertComponent,
+    required this.onReannotate,
   });
 
   @override
@@ -1319,6 +1548,7 @@ class _LeftPanel extends StatelessWidget {
                   PropertiesPanel(
                     selectedNodeId: selectedNodeId,
                     parsed: parsed,
+                    onReannotate: onReannotate,
                   ),
                 ],
               ),
@@ -1387,20 +1617,30 @@ class _BottomBar extends StatelessWidget {
 // Center Tab Strip — minimal, essential
 // ============================================================================
 class _CenterTabStrip extends StatelessWidget {
+  final bool hasDocument;
   final bool showGraph;
   final bool showWeb;
+  final bool showEditor;
+  final bool showDashboard;
   final ValueChanged<bool> onToggle;
   final ValueChanged<bool> onToggleWeb;
+  final ValueChanged<bool> onToggleEditor;
+  final ValueChanged<bool> onToggleDashboard;
   final bool codeMode;
   final VoidCallback onToggleCodeMode;
   final DeviceFrame device;
   final ValueChanged<DeviceFrame> onDeviceChanged;
 
   const _CenterTabStrip({
+    required this.hasDocument,
     required this.showGraph,
     required this.showWeb,
+    required this.showEditor,
+    required this.showDashboard,
     required this.onToggle,
     required this.onToggleWeb,
+    required this.onToggleEditor,
+    required this.onToggleDashboard,
     required this.codeMode,
     required this.onToggleCodeMode,
     required this.device,
@@ -1429,9 +1669,21 @@ class _CenterTabStrip extends StatelessWidget {
           }),
           if (!codeMode) ...[
             const SizedBox(width: 8),
-            _chip('Preview', Icons.play_circle_outlined, !showGraph && !showWeb, fg, fgMuted, accent, border, () => onToggle(false)),
-            _chip('Graph', Icons.hub_outlined, showGraph, fg, fgMuted, accent, border, () => onToggle(true)),
-            _chip('Web', Icons.language_outlined, showWeb, fg, fgMuted, accent, border, () => onToggleWeb(true)),
+            _chip('Preview', Icons.play_circle_outlined, !showGraph && !showWeb && !showEditor && !showDashboard, fg, fgMuted, accent, border, () {
+              onToggle(false);
+              onToggleWeb(false);
+              onToggleEditor(false);
+              onToggleDashboard(false);
+            }),
+            // Inspection modes (Graph/Web/Editor/Dashboard) only once an app
+            // exists to inspect — they'd otherwise collide with the empty
+            // state's example-prompt chips (e.g. "Dashboard").
+            if (hasDocument) ...[
+              _chip('Graph', Icons.hub_outlined, showGraph, fg, fgMuted, accent, border, () => onToggle(true)),
+              _chip('Web', Icons.language_outlined, showWeb, fg, fgMuted, accent, border, () => onToggleWeb(true)),
+              _chip('Editor', Icons.account_tree_outlined, showEditor, fg, fgMuted, accent, border, () => onToggleEditor(true)),
+              _chip('Overview', Icons.dashboard_outlined, showDashboard, fg, fgMuted, accent, border, () => onToggleDashboard(true)),
+            ],
           ],
           const Spacer(),
           // Device frame toggle — preview at the shape the app is meant for

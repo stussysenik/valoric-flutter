@@ -18,6 +18,7 @@ import '../eval/history.dart';
 import '../ir/ir.dart';
 import '../scale/parametric.dart';
 import '../scale/style.dart';
+import '../semantics/semantic_tree.dart';
 
 /// The unit an interaction reports: a structured [DevEvent] (what happened —
 /// the pressed button+label, the typed text, the teleport target) paired with
@@ -60,6 +61,22 @@ class GeneratedAppTheme {
 
   ThemeData theme(Brightness b) =>
       b == Brightness.dark ? dark : light;
+}
+
+/// Carries the live [SemanticTree] down the emit walk so each node can attach
+/// real Semantics. Provided once at [ValoricApp.build]; the walk reads it with
+/// [SemanticScope.of]. Without it (isolated widget tests), [of] returns null and
+/// the walk renders as before — semantics are additive, never required.
+class SemanticScope extends InheritedWidget {
+  final SemanticTree tree;
+
+  const SemanticScope({super.key, required this.tree, required super.child});
+
+  static SemanticTree? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<SemanticScope>()?.tree;
+
+  @override
+  bool updateShouldNotify(SemanticScope oldWidget) => oldWidget.tree != tree;
 }
 
 /// Root widget: holds the live runtime and re-folds + re-renders on every step.
@@ -145,6 +162,11 @@ class _ValoricAppState extends State<ValoricApp> {
   Widget build(BuildContext context) {
     final live = _rt;
     final doc = Eval.fold(live, {});
+    // The semantic tree is built once per render from the live runtime and
+    // provided to the walk through [SemanticScope]; the emitter reads it to
+    // attach real Semantics to each node. Rebuilt on every step so live values
+    // (input text, current screen) stay current.
+    final tree = SemanticTree.of(live);
     return Directionality(
       textDirection: TextDirection.ltr,
       child: Theme(
@@ -152,8 +174,11 @@ class _ValoricAppState extends State<ValoricApp> {
         child: Scaffold(
           backgroundColor: _bgColor(doc.root.style),
           body: SafeArea(
-            child: SingleChildScrollView(
-              child: Emit.node(live, doc.root, _onStepped),
+            child: SemanticScope(
+              tree: tree,
+              child: SingleChildScrollView(
+                child: Emit.node(live, doc.root, _onStepped),
+              ),
             ),
           ),
         ),
@@ -199,7 +224,12 @@ class Emit {
           onContentTextChanged: ceEnabled ? ceChanged : null,
         );
 
-        if (scope?.onSelectNode == null) return raw;
+        // Real Semantics: the a11y/content tree becomes navigable. The matching
+        // SemanticNode is looked up from the SemanticScope provided once at
+        // ValoricApp.build; without the scope (isolated tests) we render as before.
+        final withSemantics = _semantics(raw, SemanticScope.of(context), n.id, rt, step);
+
+        if (scope?.onSelectNode == null) return withSemantics;
 
         return MouseRegion(
           cursor: SystemMouseCursors.click,
@@ -213,11 +243,35 @@ class Emit {
                       borderRadius: BorderRadius.circular(4),
                     )
                   : null,
-              child: raw,
+              child: withSemantics,
             ),
           ),
         );
       },
+    );
+  }
+
+  /// Wraps [raw] in a real [Semantics] widget derived from the matching
+  /// [SemanticNode] (looked up by id). Without a [SemanticTree] in scope, [raw]
+  /// passes through untouched. Each navigable node becomes its own semantics
+  /// boundary (container: true) carrying its role, label, live value and — for
+  /// interactive nodes — an onTap that fires the same [Eval.press] the pointer
+  /// path does, so a screen-reader activation matches a tap.
+  static Widget _semantics(
+      Widget raw, SemanticTree? tree, String id, Rt rt, StepFn step) {
+    final sn = tree?.nodeById(id);
+    if (sn == null) return raw;
+    return Semantics(
+      container: true,
+      label: sn.label,
+      value: sn.value,
+      button: sn.role == SemanticRole.button || sn.role == SemanticRole.link,
+      textField: sn.role == SemanticRole.input,
+      image: sn.role == SemanticRole.image,
+      header: sn.role == SemanticRole.heading || sn.role == SemanticRole.subheading,
+      enabled: sn.interactive,
+      onTap: sn.interactive ? () => step(DevPressed(id, sn.label ?? ''), Eval.press(rt, id)) : null,
+      child: raw,
     );
   }
 

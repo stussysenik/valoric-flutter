@@ -1,33 +1,49 @@
-// Properties panel — readback for the selected node.
+// Properties panel — readback for the selected node plus a light architecture
+// tweak surface (T8).
 //
 // Shows the selected node's type, id, and key fields (content, label, cell,
-// placeholder). Read-only for now — the IR is immutable data, so edits go
-// through the prompt (describe the change, regenerate). This panel answers
-// "what is this node?" — the inspector counterpart to the component library.
+// placeholder). Node fields are read-only — the IR is immutable data, so node
+// edits go through the prompt (describe the change, regenerate). But the
+// architecture annotation (which state pattern backs each feature) is tweaked
+// right here: swap Riverpod<->BLoC and the document is re-annotated and
+// re-rendered, no prompt round-trip required. This panel answers
+// "what is this node, and how is it wired?" — the inspector counterpart to the
+// component library.
 
 import 'package:flutter/material.dart';
 
 import '../ir/ir.dart';
 import 'app_theme.dart';
 
-class PropertiesPanel extends StatelessWidget {
+class PropertiesPanel extends StatefulWidget {
   final String? selectedNodeId;
   final PApp? parsed;
+  final void Function(App)? onReannotate;
 
-  const PropertiesPanel({super.key, required this.selectedNodeId, required this.parsed});
+  const PropertiesPanel({
+    super.key,
+    required this.selectedNodeId,
+    required this.parsed,
+    this.onReannotate,
+  });
 
+  @override
+  State<PropertiesPanel> createState() => _PropertiesPanelState();
+}
+
+class _PropertiesPanelState extends State<PropertiesPanel> {
   @override
   Widget build(BuildContext context) {
     final fg = BuilderTheme.fgOf(context);
     final fgMuted = BuilderTheme.fgMutedOf(context);
     final fgFaint = BuilderTheme.fgFaintOf(context);
     final border = BuilderTheme.borderOf(context);
-    final panelRaised = BuilderTheme.panelRaisedOf(context);
 
     // Find the selected node in the IR tree.
-    final node = selectedNodeId != null && parsed != null
-        ? _findNode(parsed!.app.root.k, selectedNodeId!)
+    final node = widget.selectedNodeId != null && widget.parsed != null
+        ? _findNode(widget.parsed!.app.root.k, widget.selectedNodeId!)
         : null;
+    final arch = widget.parsed?.app.architecture;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -65,6 +81,10 @@ class PropertiesPanel extends StatelessWidget {
                     _prop('Type', Ir.kindName(node.k), fg, fgMuted, border),
                     _prop('ID', node.id, fg, fgMuted, border),
                     ..._nodeProps(node.k, fg, fgMuted, border),
+                    if (arch != null) ...[
+                      const SizedBox(height: 16),
+                      _architectureSection(arch, fg, fgMuted, border, fgFaint),
+                    ],
                     const SizedBox(height: 16),
                     Container(
                       padding: const EdgeInsets.all(8),
@@ -73,7 +93,7 @@ class PropertiesPanel extends StatelessWidget {
                         border: Border.all(color: border),
                       ),
                       child: Text(
-                        'To edit: describe the change in the prompt and regenerate.',
+                        'Node edits: describe the change in the prompt and regenerate.',
                         style: TextStyle(color: fgFaint, fontSize: 10),
                         textAlign: TextAlign.center,
                       ),
@@ -83,6 +103,126 @@ class PropertiesPanel extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  /// The architecture tweak surface — one row per feature, each with a swap
+  /// button that toggles Riverpod<->BLoC. Tapping re-annotates the document and
+  /// notifies the parent to re-render.
+  Widget _architectureSection(
+    Architecture arch,
+    Color fg,
+    Color fgMuted,
+    Color border,
+    Color fgFaint,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.account_tree_outlined, size: 13, color: fgMuted),
+              const SizedBox(width: 6),
+              Text(
+                'ARCHITECTURE',
+                style: TextStyle(
+                  color: fgMuted,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.0,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Primary: ${arch.primary}',
+            style: TextStyle(color: fgFaint, fontSize: 10),
+          ),
+          const SizedBox(height: 8),
+          for (var i = 0; i < arch.patterns.length; i++)
+            _patternRow(arch, i, fg, fgMuted, border),
+        ],
+      ),
+    );
+  }
+
+  Widget _patternRow(Architecture arch, int index, Color fg, Color fgMuted, Color border) {
+    final p = arch.patterns[index];
+    final isBloc = p.pattern == 'bloc';
+    final (next, nextLabel) = isBloc ? ('riverpod', 'Riverpod') : ('bloc', 'BLoC');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: isBloc ? BuilderTheme.accent : BuilderTheme.green,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(p.feature,
+                    style: TextStyle(color: fg, fontSize: 11, fontWeight: FontWeight.w600)),
+                Text(p.pattern,
+                    style: TextStyle(color: fgMuted, fontSize: 10)),
+              ],
+            ),
+          ),
+          SizedBox(
+            height: 24,
+            child: OutlinedButton(
+              onPressed: () => _swapPattern(index, next),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                minimumSize: Size.zero,
+                textStyle: const TextStyle(fontSize: 10),
+                side: BorderSide(color: border),
+              ),
+              child: Text('→ $nextLabel'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Toggle feature [index] to [nextPattern], rebuild the annotation, and notify
+  /// the parent. The parent re-parses and re-renders — no LLM round-trip.
+  void _swapPattern(int index, String nextPattern) {
+    final app = widget.parsed?.app;
+    if (app == null) return;
+    final arch = app.architecture;
+    if (arch == null) return;
+
+    final patterns = [
+      for (var i = 0; i < arch.patterns.length; i++)
+        i == index
+            ? PatternRef(
+                feature: arch.patterns[i].feature,
+                pattern: nextPattern,
+                reason: arch.patterns[i].reason,
+              )
+            : arch.patterns[i],
+    ];
+    final usesBloc = patterns.any((p) => p.pattern == 'bloc');
+    final rebuilt = Architecture(
+      primary: usesBloc ? 'bloc' : 'riverpod',
+      patterns: patterns,
+      packages: arch.packages,
+    );
+    widget.onReannotate?.call(Ir.withArchitecture(app, rebuilt));
   }
 
   List<Widget> _nodeProps(NodeKind k, Color fg, Color fgMuted, Color border) {

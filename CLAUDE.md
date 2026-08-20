@@ -116,7 +116,7 @@ corpus is embedded as a const, not read at runtime. Don't change that.
 ## Testing
 
 ```bash
-flutter test                 # full suite (59 tests, all green)
+flutter test                 # full suite (241 tests, all green)
 flutter analyze              # must be 0 errors
 ```
 
@@ -141,9 +141,11 @@ Driven through `openspec/changes/`. Active changes:
 | `cerebras-repair-loop` | done | — |
 | `generated-app-design-system` | done | — |
 | `generated-app-library` | done | — |
-| `dynamic-drag-builder` | **done** | Drag-and-drop primary build surface; DragCanvas + palette + Advanced toggle built and tested (182 pass) |
+| `dynamic-drag-builder` | **done** | Drag-and-drop primary build surface; DragCanvas + palette + Advanced toggle built and tested |
+| `mcp-pipeline-composer` | **done** | Composition engine: Riverpod-primary/BLoC state selection, annotated IR, ProjectEmitter multi-file export, zip download, credit-gated export, inspector pattern-swap re-annotation |
+| `connected-product-surface` | **done** | Builder-first navigation: sidebar + header + editor default for everyone; marketing as "Home" destination; header-owns-account sign-in (241 pass) |
 
-All active changes are verified green. No remaining gaps in the active set.
+All active changes are verified green (241 pass, 1 pre-existing skip, 0 failures). No remaining gaps in the active set.
 
 ---
 
@@ -159,3 +161,7 @@ All active changes are verified green. No remaining gaps in the active set.
 - `lib/src/builder/builder_screen.dart` — orchestrator; owns generation + state
 - `lib/src/builder/preview_canvas.dart` — live preview; where motion + empty stage live
 - `lib/src/builder/inspector_panel.dart` — right rail; style-token readback
+- `lib/src/ai/composition_rules.dart` — Riverpod-vs-BLoC selection playbook (injected into the system prompt)
+- `lib/src/builder/properties_panel.dart` — inspector; architecture pattern-swap re-annotation surface (T8)
+- `lib/src/emit/project_emitter.dart` — emits a multi-file Flutter project from annotated IR
+- `lib/src/builder/project_export.dart` — pure zip builder + web download (credit-gated)

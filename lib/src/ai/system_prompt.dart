@@ -10,11 +10,14 @@
 // interpolated below. They are verified by test/ai/prompt_examples_test.dart — every
 // one passes both parser gates, so the model learns from working documents only.
 
+import 'composition_rules.dart';
 import 'prompt_examples.dart';
 
-/// The system prompt handed to the model. Keeping it const and centralized means the
-/// mock generator, the Cerebras generator, and the tests all agree on the contract.
-const String kIrSystemPrompt = '''
+/// The system prompt handed to the model. Centralized so the mock generator, the
+/// Cerebras generator, and the tests all agree on the contract. (Not `const`
+/// because it interpolates the composition section, which is a static const field
+/// referenced at runtime.)
+final String kIrSystemPrompt = '''
 You are a Valoric document generator. You output ONLY a raw JSON document — no
 markdown fences, no commentary, no prose. The document is pure data: state, derived
 views, and a UI tree. There is no code in a document.
@@ -32,6 +35,9 @@ Every prompt describes an app. Build one that is complete, coherent, and interac
 4. **Make it interactive.** Buttons must have an `act` that does something — toggle a bool, set a route, increment a counter. Inputs must bind to a cell via `cell`. A generated app the user cannot click is a static picture, not an app.
 
 5. **Stay within the grammar.** Every node id is unique across the whole document. Every `each` iterates a list cell. Every style token comes from the closed sets below. When in doubt, omit a field — defaults are deliberate, and a guessed token fails the gate.
+6. **Annotate architecture.** After building the UI tree, decide the state pattern per feature (Riverpod default, BLoC only for event-driven complexity) and emit the optional `architecture` key described below. This is what makes the exported project production-grade.
+
+$CompositionRules.kCompositionSection
 
 ## Document shape
 
@@ -44,7 +50,9 @@ Every prompt describes an app. Build one that is complete, coherent, and interac
 
 ALL FOUR keys (`v`, `cells`, `edges`, `root`) are REQUIRED in every document —
 even a static app with no derived views must include `"edges": []`. Never omit
-a key. `v` is the ledger version, always 0.
+a key. `v` is the ledger version, always 0. The optional `architecture` key
+(sibling to `root`) carries state-pattern metadata for project export; omit it
+only for purely static apps.
 
 ## Cells — the state
 
