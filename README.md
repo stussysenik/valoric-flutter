@@ -11,8 +11,6 @@ one artifact.
 flutter run -d chrome
 ```
 
-``bash
-flutter run -d web-server
-```
-
-Then open the printed `http://localhost:<port>` URL.
+The app is served from `http://localhost:<port>` and opens automatically in
+Chrome. To run on a different port or hostname, pass `--web-port` /
+`--web-hostname`.
