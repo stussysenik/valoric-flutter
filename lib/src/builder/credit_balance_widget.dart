@@ -4,12 +4,16 @@
 
 import 'package:flutter/material.dart';
 
+import '../cloud/convex_client.dart';
 import '../cloud/credit_system.dart';
+import 'convex_session.dart';
+import 'transaction_history.dart';
 
 class CreditBalanceWidget extends StatelessWidget {
   final int? balance;
   final bool loading;
   final VoidCallback? onBuyCredits;
+  final VoidCallback? onShowHistory;
   final VoidCallback? onRefresh;
 
   const CreditBalanceWidget({
@@ -17,6 +21,7 @@ class CreditBalanceWidget extends StatelessWidget {
     required this.balance,
     this.loading = false,
     this.onBuyCredits,
+    this.onShowHistory,
     this.onRefresh,
   });
 
@@ -77,6 +82,21 @@ class CreditBalanceWidget extends StatelessWidget {
             child: const Text('Buy'),
           ),
         ),
+        if (onShowHistory != null) ...[
+          const SizedBox(width: 4),
+          SizedBox(
+            height: 24,
+            child: OutlinedButton(
+              onPressed: onShowHistory,
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                minimumSize: Size.zero,
+                textStyle: theme.textTheme.labelSmall,
+              ),
+              child: const Text('History'),
+            ),
+          ),
+        ],
       ],
     );
   }

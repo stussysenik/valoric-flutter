@@ -120,6 +120,16 @@ class ConvexClient {
     return Map<String, dynamic>.from(result as Map);
   }
 
+  /// Get transaction history for a user (newest first).
+  Future<List<Map<String, dynamic>>> getTransactions({
+    required String userId,
+  }) async {
+    final result = await query('credits:getTransactions', {'userId': userId});
+    return (result as List)
+        .map((t) => Map<String, dynamic>.from(t as Map))
+        .toList();
+  }
+
   Future<String> createOrganization({
     required String userId,
     required String name,

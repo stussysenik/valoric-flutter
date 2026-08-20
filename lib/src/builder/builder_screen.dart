@@ -30,6 +30,7 @@ import '../ai/generator.dart';
 import 'buy_credits_sheet.dart';
 import 'convex_session.dart';
 import 'credit_balance_widget.dart';
+import 'transaction_history.dart';
 import 'sign_in_gate.dart';
 import '../emit/dart_code_gen.dart';
 import '../emit/project_emitter.dart';
@@ -50,7 +51,6 @@ import 'dashboard_overview.dart';
 import 'component_library.dart';
 import 'drag_canvas.dart';
 import 'motion.dart';
-import 'preview_canvas.dart';
 import 'properties_panel.dart';
 import 'saas/models.dart';
 import 'saas/workspace_store_stub.dart' if (dart.library.html) 'saas/workspace_store.dart';
@@ -261,6 +261,71 @@ class _BuilderScreenState extends State<BuilderScreen> {
       userId: userId,
       email: _session.email ?? '',
       baseUrl: baseUrl,
+    );
+  }
+
+  Future<void> _showTransactionHistory() async {
+    final client = _convex;
+    if (client == null) return;
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => DraggableScrollableSheet(
+        initialChildSize: 0.6,
+        minChildSize: 0.3,
+        maxChildSize: 0.9,
+        expand: false,
+        builder: (ctx, scrollController) => Container(
+          decoration: BoxDecoration(
+            color: BuilderTheme.panelBgOf(ctx),
+            borderRadius:
+                const BorderRadius.vertical(top: Radius.circular(16)),
+          ),
+          child: Column(
+            children: [
+              // Handle bar
+              Container(
+                margin: const EdgeInsets.only(top: 8),
+                width: 32,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: BuilderTheme.borderOf(ctx),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: Row(
+                  children: [
+                    Text(
+                      'Transaction history',
+                      style: TextStyle(
+                        color: BuilderTheme.fgOf(ctx),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      icon: Icon(Icons.close,
+                          size: 18, color: BuilderTheme.fgMutedOf(ctx)),
+                      onPressed: () => Navigator.pop(ctx),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              Expanded(
+                child: TransactionHistory(
+                  client: client,
+                  session: _session,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -806,87 +871,6 @@ class _BuilderScreenState extends State<BuilderScreen> {
     setState(() => _rtHistory = h.jumpTo(index));
   }
 
-  List<String> get _routerViews {
-    final app = _parsed?.app;
-    if (app == null) return const [];
-    final views = <String>[];
-    void walk(NodeKind k) {
-      switch (k) {
-        case NScreen(kids: final kids):
-          final sorted = [...kids]..sort((a, b) => a.pos.compareTo(b.pos));
-          for (final c in sorted) {
-            views.add(c.id);
-          }
-        case NStack(kids: final kids) ||
-              NEach(kids: final kids) ||
-              NGrid(kids: final kids):
-          for (final c in kids) {
-            walk(c.k);
-          }
-        case NText() || NButton() || NInput() || NImg() || NPath():
-          break;
-      }
-    }
-    walk(app.root.k);
-    return views;
-  }
-
-  Map<String, String> get _viewLabels {
-    final app = _parsed?.app;
-    if (app == null) return const {};
-    final labels = <String, String>{};
-    void walk(NodeKind k) {
-      switch (k) {
-        case NScreen(kids: final kids):
-          final sorted = [...kids]..sort((a, b) => a.pos.compareTo(b.pos));
-          for (final c in sorted) {
-            labels[c.id] = Ir.firstText(c.k) ?? c.id;
-          }
-        case NStack(kids: final kids) ||
-              NEach(kids: final kids) ||
-              NGrid(kids: final kids):
-          for (final c in kids) {
-            walk(c.k);
-          }
-        case NText() || NButton() || NInput() || NImg() || NPath():
-          break;
-      }
-    }
-    walk(app.root.k);
-    return labels;
-  }
-
-  String? get _currentView {
-    final h = _rtHistory;
-    final app = _parsed?.app;
-    if (h == null || app == null) return null;
-    String? found;
-    void walk(NodeKind k) {
-      if (found != null) return;
-      switch (k) {
-        case NScreen(at: final at, kids: final kids):
-          final here = h.current.cells[at];
-          if (here is VStr && kids.any((c) => c.id == here.value)) {
-            found = here.value;
-            return;
-          }
-          for (final c in kids) {
-            walk(c.k);
-          }
-        case NStack(kids: final kids) ||
-              NEach(kids: final kids) ||
-              NGrid(kids: final kids):
-          for (final c in kids) {
-            walk(c.k);
-          }
-        case NText() || NButton() || NInput() || NImg() || NPath():
-          break;
-      }
-    }
-    walk(app.root.k);
-    return found;
-  }
-
   void _openPalette() {
     final targets = buildTargets(
       graph: _graph,
@@ -991,6 +975,8 @@ class _BuilderScreenState extends State<BuilderScreen> {
                         isDragMode: _dragMode,
                         onBuyCredits:
                             _session.isSignedIn ? _showBuyCredits : null,
+                        onShowHistory:
+                            _session.isSignedIn ? _showTransactionHistory : null,
                         onSignIn: widget.hideSignIn
                             ? null
                             : _session.isSignedIn
@@ -1356,6 +1342,7 @@ class _TopBar extends StatelessWidget {
   final bool isLiveGenerator;
   final bool isDragMode;
   final VoidCallback? onBuyCredits;
+  final VoidCallback? onShowHistory;
   final VoidCallback? onSignIn;
   final VoidCallback onToggleMode;
 
@@ -1374,6 +1361,7 @@ class _TopBar extends StatelessWidget {
     this.isLiveGenerator = false,
     this.isDragMode = true,
     this.onBuyCredits,
+    this.onShowHistory,
     this.onSignIn,
     required this.onToggleMode,
   });
@@ -1477,6 +1465,7 @@ class _TopBar extends StatelessWidget {
                 balance: balance,
                 loading: creditsLoading,
                 onBuyCredits: onBuyCredits,
+                onShowHistory: onShowHistory,
                 onRefresh: onBuyCredits != null ? () {} : null,
               )
             else
@@ -1741,6 +1730,7 @@ class _CenterTabStrip extends StatelessWidget {
               onToggleEditor(false);
               onToggleDashboard(false);
             }),
+
             // Inspection modes (Graph/Web/Editor/Dashboard) only once an app
             // exists to inspect — they'd otherwise collide with the empty
             // state's example-prompt chips (e.g. "Dashboard").
