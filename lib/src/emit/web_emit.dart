@@ -92,11 +92,11 @@ class WebEmit {
       }
     }
     switch (n.k) {
-      case NStack(kids: final kids) || NEach(kids: final kids) || NGrid(kids: final kids) || NScreen(kids: final kids):
+      case NStack(kids: final kids) || NEach(kids: final kids) || NGrid(kids: final kids) || NScreen(kids: final kids) || NIf(kids: final kids):
         for (final c in kids) {
           _verifyContrast(c, rt, doc, issues);
         }
-      case NText() || NButton() || NInput() || NImg() || NPath():
+      case NText() || NButton() || NInput() || NImg() || NPath() || NIf():
         break;
     }
   }
@@ -111,11 +111,11 @@ class WebEmit {
       }
     }
     switch (n.k) {
-      case NStack(kids: final kids) || NEach(kids: final kids) || NGrid(kids: final kids) || NScreen(kids: final kids):
+      case NStack(kids: final kids) || NEach(kids: final kids) || NGrid(kids: final kids) || NScreen(kids: final kids) || NIf(kids: final kids):
         for (final c in kids) {
           _verifyHierarchy(c, rt, doc, issues);
         }
-      case NText() || NButton() || NInput() || NImg() || NPath():
+      case NText() || NButton() || NInput() || NImg() || NPath() || NIf():
         break;
     }
   }
@@ -247,8 +247,8 @@ $js
           _ => '',
         };
         return '<input data-node="$sid" class="input" type="text" placeholder="$p" value="$val" style="${_styleToCss(style)}" oninput="valoricEdit(\'$sid\',this.value)" />';
-      case NEach(src: final src, kids: final kids):
-        return _emitEach(src, kids, rt, doc, sid);
+      case NEach(src: final src, kids: final kids, offset: final off, limit: final lim):
+        return _emitEach(src, kids, rt, doc, sid, offset: off, limit: lim);
       case NImg(src: _, alt: final a):
         return '<div data-node="$sid" class="card" style="display:flex;align-items:center;justify-content:center;min-height:120px;${_styleToCss(style)}">${a.isNotEmpty ? a : 'Image'}</div>';
       case NPath(:final cmds):
@@ -267,22 +267,43 @@ $js
         return '<div data-node="$sid" class="grid" style="grid-template-columns:repeat($n,1fr);gap:${gapPx}px;${alignCss}${_styleToCss(style)}">\n$children\n</div>';
       case NScreen(at: final at, kids: final kids):
         return _emitScreen(at, kids, rt, doc, sid, scopeKey);
+      case NIf(predicate: final pred, kids: final kids):
+        return _emitIf(pred, kids, rt, doc, sid, scopeKey);
     }
+  }
+
+  static String _emitIf(String pred, List<ChildEntry> kids, Rt rt, App doc,
+      String sid, String scopeKey) {
+    // Conditional rendering for web: only emit children when the cell is true.
+    final cond = switch (rt.cells[pred]) {
+      VBool(value: final b) => b,
+      _ => false,
+    };
+    if (!cond) return '';
+    final children =
+        kids.map((e) => _emitEntry(e, rt, doc, scopeKey)).join('\n');
+    return '<div data-node="$sid" class="if-block">\n$children\n</div>';
   }
 
   static String _emitEntry(ChildEntry e, Rt rt, App doc, String scopeKey) {
     return _emitKind(e.k, e.id, e.style, rt, doc, scopeKey);
   }
 
-  static String _emitEach(
-      String src, List<ChildEntry> kids, Rt rt, App doc, String sid) {
-    final items = switch (rt.cells[src]) {
+  static String _emitEach(String src, List<ChildEntry> kids, Rt rt, App doc,
+      String sid, {Expr? offset, Expr? limit}) {
+    final allItems = switch (rt.cells[src]) {
       VList(items: final its) => its,
       _ => const <Val>[],
     };
+    final start = _resolveWindowInt(rt, offset, 0);
+    final end = limit == null
+        ? allItems.length
+        : start + _resolveWindowInt(rt, limit, allItems.length);
+    final slice = allItems.sublist(
+        start.clamp(0, allItems.length), end.clamp(0, allItems.length));
     final buf = StringBuffer();
     buf.write('<div data-node="$sid" style="display:flex;flex-direction:column;gap:8px">');
-    for (final item in items) {
+    for (final item in slice) {
       final key = switch (Ir.resolve(item, [PField('key')])) {
         VStr(value: final k) => k,
         _ => '',
@@ -432,7 +453,7 @@ $js
       NButton(label: final l, act: _) => '{\"t\":\"button\",\"label\":\"${_escapeJs(l)}\"}',
       NInput(cell: final cell, placeholder: final p) =>
         '{\"t\":\"input\",\"cell\":\"$cell\",\"placeholder\":\"${_escapeJs(p)}\"}',
-      NEach(src: final src, kids: final kids) =>
+      NEach(src: final src, kids: final kids, offset: final off, limit: final lim) =>
         '{\"t\":\"each\",\"src\":\"$src\",\"kids\":[${kids.map(_childToJson).join(',')}]}',
       NImg(src: _, alt: final a) => '{\"t\":\"img\",\"alt\":\"${_escapeJs(a)}\"}',
       NGrid(cols: final c, gap: _, kids: final kids) =>
@@ -441,6 +462,8 @@ $js
         '{\"t\":\"screen\",\"at\":\"$at\",\"kids\":[${kids.map(_childToJson).join(',')}]}',
       NPath(:final cmds) =>
         '{\"t\":\"path\",\"cmds\":[${cmds.map(_cmdToJson).join(',')}]}',
+      NIf(predicate: final pred, kids: final kids) =>
+        '{\"t\":\"if\",\"predicate\":\"$pred\",\"kids\":[${kids.map(_childToJson).join(',')}]}',
     };
   }
 
@@ -458,6 +481,29 @@ $js
 
   static String _childToJson(ChildEntry e) =>
       '{\"id\":\"${e.id}\",\"style\":\"${_escapeJs(_styleToCss(e.style))}\",\"k\":${_kindToJson(e.k)}}';
+  static int _resolveWindowInt(Rt rt, Expr? expr, int defaultValue) {
+    if (expr == null) return defaultValue;
+    final val = Ir.eval(
+        expr, (c) => rt.cells[c] ?? Ir.zero(rt.cellTy[c]!), (_) => const VStr(''));
+    return switch (val) {
+      VInt(value: final i) => i,
+      _ => defaultValue,
+    };
+  }
+
+  static String _exprToJson(Expr e) => switch (e) {
+        XCell(cell: final c) => '{"cell":"$c"}',
+        XLit(value: VInt(value: final i)) => '{"lit":$i}',
+        XLit(value: VStr(value: final s)) => '{"lit":"$_escapeJs(s)"}',
+        XLit(value: VBool(value: final b)) => '{"lit":${b.toString()}}',
+        XField(name: final f) => '{"field":"$f"}',
+        XBin(op: final op, left: final l, right: final r) =>
+          '{"op":"${Ir.binName(op)}","l":${_exprToJson(l)},"r":${_exprToJson(r)}}',
+        XFn(fn: final fn, of: final of) =>
+          '{"fn":"${Ir.fnName(fn)}","of":${_exprToJson(of)}}',
+        XLit(value: VList() || VRec()) => '{"lit":"<complex>"}',
+      };
+
 
   static String _emitPath(String sid, List<PathCmd> cmds, Style style) {
     final d = _cmdsToSvgPath(cmds);
@@ -627,11 +673,11 @@ function renderChild(c,scopeKey){return renderNode(c,scopeKey);}
         case NStack(kids: final kids) ||
               NEach(kids: final kids) ||
               NGrid(kids: final kids) ||
-              NScreen(kids: final kids):
+              NScreen(kids: final kids) || NIf(kids: final kids):
           for (final c in kids) {
             walk(c.k, c.id);
           }
-        case NText() || NInput() || NImg() || NPath():
+        case NText() || NInput() || NImg() || NPath() || NIf():
           break;
       }
     }
@@ -671,6 +717,7 @@ function renderChild(c,scopeKey){return renderNode(c,scopeKey);}
           {'a': 'patch', 'cell': path.root, 'to': _valToDart(to)},
         AMove(from: final from, to: _, key: _, before: _) =>
           {'a': 'move', 'from': from, 'to': 'to', 'key': null},
+        ARetry(inner: final inner) => _actToMap(inner),
       };
 
   static Map<String, dynamic> _stepToMap(Step s) => switch (s) {
@@ -688,11 +735,11 @@ function renderChild(c,scopeKey){return renderNode(c,scopeKey);}
         case NStack(kids: final kids) ||
               NEach(kids: final kids) ||
               NGrid(kids: final kids) ||
-              NScreen(kids: final kids):
+              NScreen(kids: final kids) || NIf(kids: final kids):
           for (final c in kids) {
             walk(c.k, c.id);
           }
-        case NText() || NButton() || NImg() || NPath():
+        case NText() || NButton() || NImg() || NPath() || NIf():
           break;
       }
     }

@@ -735,7 +735,7 @@ class _CompilerPipelineView extends StatelessWidget {
   int _countNodes(Node n) {
     int count = 1;
     switch (n.k) {
-      case NStack(kids: final kids) || NEach(kids: final kids) || NScreen(kids: final kids):
+      case NStack(kids: final kids) || NEach(kids: final kids) || NScreen(kids: final kids) || NIf(kids: final kids):
         for (final k in kids) {
           count += _countNodeKind(k.k);
         }
@@ -743,7 +743,7 @@ class _CompilerPipelineView extends StatelessWidget {
         for (final k in kids) {
           count += _countNodeKind(k.k);
         }
-      case NText() || NButton() || NInput() || NImg() || NPath():
+      case NText() || NButton() || NInput() || NImg() || NPath() || NIf():
     }
     return count;
   }
@@ -751,7 +751,7 @@ class _CompilerPipelineView extends StatelessWidget {
   int _countNodeKind(NodeKind k) {
     int count = 1;
     switch (k) {
-      case NStack(kids: final kids) || NEach(kids: final kids) || NScreen(kids: final kids):
+      case NStack(kids: final kids) || NEach(kids: final kids) || NScreen(kids: final kids) || NIf(kids: final kids):
         for (final c in kids) {
           count += _countNodeKind(c.k);
         }
@@ -759,7 +759,7 @@ class _CompilerPipelineView extends StatelessWidget {
         for (final c in kids) {
           count += _countNodeKind(c.k);
         }
-      case NText() || NButton() || NInput() || NImg() || NPath():
+      case NText() || NButton() || NInput() || NImg() || NPath() || NIf():
     }
     return count;
   }

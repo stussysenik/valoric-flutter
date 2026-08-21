@@ -55,7 +55,7 @@ class _WebProjectDownloader implements ProjectDownloader {
       case NStack(kids: final kids) ||
             NEach(kids: final kids) ||
             NGrid(kids: final kids) ||
-            NScreen(kids: final kids):
+            NScreen(kids: final kids) || NIf(kids: final kids):
         for (final child in kids) {
           final t = _firstTextKind(child.k);
           if (t != null) return t;

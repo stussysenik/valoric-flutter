@@ -131,20 +131,30 @@ PatternRef _patternRef(JsonValue? v, String path) {
 
 Cell _cell(JsonValue? v, String path) {
   final o = _obj(v, path);
-  _keys(o, path, ['id', 'ty'], ['from', 'init']);
+  _keys(o, path, ['id', 'ty'], ['from', 'init', 'live']);
   final hasInit = o['init'] != null;
   final hasFrom = o['from'] != null;
-  if (hasInit && hasFrom) {
-    _g1(path, 'a cell states "init" or "from", never both');
+  final hasLive = o['live'] != null;
+  final count = (hasInit ? 1 : 0) + (hasFrom ? 1 : 0) + (hasLive ? 1 : 0);
+  if (count == 0) {
+    _g1(path, 'a cell states "init", "from", or "live" — it states none');
   }
-  if (!hasInit && !hasFrom) {
-    _g1(path, 'a cell states "init" or "from", it states neither');
+  if (count > 1) {
+    _g1(path, 'a cell states exactly one of "init", "from", or "live" — multiple found');
   }
   final cid = _id(_str(o['id'], '\$path.id'), '\$path.id');
+  final ty = _readTyJson(o['ty'], '\$path.ty');
   final init = hasInit ? _val(o['init'], '\$path.init') : null;
   final from = hasFrom ? _readExpr(o['from'], '\$path.from') : null;
-  final ty = _readTyJson(o['ty'], '\$path.ty');
-  return Cell(cid, ty, init: init, from: from);
+  LiveConfig? live;
+  if (hasLive) {
+    final lo = _obj(o['live'], '\$path.live');
+    _keys(lo, '\$path.live', ['uri'], ['parser']);
+    final uri = _str(lo['uri'], '\$path.live.uri');
+    final parser = lo['parser'] == null ? null : _readExpr(lo['parser'], '\$path.live.parser');
+    live = LiveConfig(uri, parser);
+  }
+  return Cell(cid, ty, init: init, from: from, live: live);
 }
 
 EdgeData _edge(JsonValue? v, String path) {
@@ -203,7 +213,7 @@ Node _node(JsonValue? v, String path, Map<String, Ty> cellTy) {
       final placeholder = _str(o['placeholder'], '\$path.placeholder');
       n = Node(nid, NInput(cell, placeholder), style: _sty(o, path));
     case 'each':
-      _keys(o, path, ['id', 'k', 'kids', 'src']);
+      _keys(o, path, ['id', 'k', 'kids', 'src'], ['offset', 'limit']);
       final nid = _id(_str(o['id'], '\$path.id'), '\$path.id');
       final src = _id(_str(o['src'], '\$path.src'), '\$path.src');
       final kidsJson = _arr(o['kids'], '\$path.kids');
@@ -211,7 +221,10 @@ Node _node(JsonValue? v, String path, Map<String, Ty> cellTy) {
         for (var i = 0; i < kidsJson.length; i++)
           _child(kidsJson[i], '\$path.kids[$i]', cellTy)
       ];
-      n = Node(nid, NEach(src, kids), style: _sty(o, path));
+      final offset = o['offset'] == null ? null : _readExpr(o['offset'], '\$path.offset');
+      final limit = o['limit'] == null ? null : _readExpr(o['limit'], '\$path.limit');
+      n = Node(nid, NEach(src, kids, offset: offset, limit: limit),
+          style: _sty(o, path));
     case 'img':
       _keys(o, path, ['alt', 'id', 'k', 'src']);
       final nid = _id(_str(o['id'], '\$path.id'), '\$path.id');
@@ -241,6 +254,16 @@ Node _node(JsonValue? v, String path, Map<String, Ty> cellTy) {
       ];
       _screens(kids, path);
       n = Node(nid, NScreen(at, kids), style: _sty(o, path));
+    case 'if':
+      _keys(o, path, ['id', 'k', 'kids', 'predicate']);
+      final predicate = _id(_str(o['predicate'], '\$path.predicate'), '\$path.predicate');
+      final nid = _id(_str(o['id'], '\$path.id'), '\$path.id');
+      final kidsJson = _arr(o['kids'], '\$path.kids');
+      final kids = [
+        for (var i = 0; i < kidsJson.length; i++)
+          _child(kidsJson[i], '\$path.kids[$i]', cellTy)
+      ];
+      n = Node(nid, NIf(predicate, kids), style: _sty(o, path));
     default:
       _g1('\$path.k', 'unknown kind "$kName"');
   }
@@ -282,14 +305,16 @@ ChildEntry _child(JsonValue? v, String path, Map<String, Ty> cellTy) {
       final placeholder = _str(o['placeholder'], '\$path.placeholder');
       k = NInput(cell, placeholder);
     case 'each':
-      _keys(o, path, ['id', 'k', 'kids', 'pos', 'src']);
+      _keys(o, path, ['id', 'k', 'kids', 'pos', 'src'], ['offset', 'limit']);
       final src = _id(_str(o['src'], '\$path.src'), '\$path.src');
       final kidsJson = _arr(o['kids'], '\$path.kids');
       final kids = [
         for (var i = 0; i < kidsJson.length; i++)
           _child(kidsJson[i], '\$path.kids[$i]', cellTy)
       ];
-      k = NEach(src, kids);
+      final offset = o['offset'] == null ? null : _readExpr(o['offset'], '\$path.offset');
+      final limit = o['limit'] == null ? null : _readExpr(o['limit'], '\$path.limit');
+      k = NEach(src, kids, offset: offset, limit: limit);
     case 'img':
       _keys(o, path, ['alt', 'id', 'k', 'pos', 'src']);
       final src = _str(o['src'], '\$path.src');
@@ -316,6 +341,15 @@ ChildEntry _child(JsonValue? v, String path, Map<String, Ty> cellTy) {
       ];
       _screens(kids, path);
       k = NScreen(at, kids);
+    case 'if':
+      _keys(o, path, ['id', 'k', 'kids', 'pos', 'predicate']);
+      final predicate = _id(_str(o['predicate'], '\$path.predicate'), '\$path.predicate');
+      final kidsJson = _arr(o['kids'], '\$path.kids');
+      final kids = [
+        for (var i = 0; i < kidsJson.length; i++)
+          _child(kidsJson[i], '\$path.kids[$i]', cellTy)
+      ];
+      k = NIf(predicate, kids);
     default:
       _g1('\$path.k', 'unknown kind "$kName"');
   }
@@ -374,6 +408,18 @@ ActionData _act(JsonValue? v, String path) {
           _id(_str(o['to'], '\$path.to'), '\$path.to'),
           _str(o['key'], '\$path.key'),
           before);
+    case 'retry':
+      _keys(o, path, ['a', 'inner'], ['baseDelayMs', 'maxAttempts']);
+      final inner = _act(o['inner'], '\$path.inner');
+      final maxAttempts = o['maxAttempts'] == null ? 3 : _int(o['maxAttempts'], '\$path.maxAttempts');
+      final baseDelayMs = o['baseDelayMs'] == null ? 1000 : _int(o['baseDelayMs'], '\$path.baseDelayMs');
+      if (maxAttempts <= 0) {
+        _g1('\$path.maxAttempts', 'maxAttempts must be > 0, found $maxAttempts');
+      }
+      if (baseDelayMs < 0) {
+        _g1('\$path.baseDelayMs', 'baseDelayMs must be >= 0, found $baseDelayMs');
+      }
+      return ARetry(inner, maxAttempts, baseDelayMs);
     default:
       _g1('\$path.a', 'unknown action "$aName"');
   }
@@ -1029,7 +1075,7 @@ void _walkRouters(NodeKind k, String path, List<_Router> out,
       for (var i = 0; i < kids.length; i++) {
         _walkRouters(kids[i].k, '\$path.kids[$i]', out, inRouter, true);
       }
-    case NStack(kids: final kids):
+    case NStack(kids: final kids) || NIf(kids: final kids):
       for (var i = 0; i < kids.length; i++) {
         _walkRouters(kids[i].k, '\$path.kids[$i]', out, inRouter, inEach);
       }
@@ -1037,7 +1083,7 @@ void _walkRouters(NodeKind k, String path, List<_Router> out,
       for (var i = 0; i < kids.length; i++) {
         _walkRouters(kids[i].k, '\$path.kids[$i]', out, inRouter, inEach);
       }
-    case NText() || NButton() || NInput() || NImg() || NPath():
+    case NText() || NButton() || NInput() || NImg() || NPath() || NIf():
   }
 }
 
@@ -1058,7 +1104,7 @@ void _routes(NodeKind k, String path, List<_Router> rs) {
           }
         }
       }
-    case NStack(kids: final kids):
+    case NStack(kids: final kids) || NIf(kids: final kids):
       for (var i = 0; i < kids.length; i++) {
         _routes(kids[i].k, '\$path.kids[$i]', rs);
       }
@@ -1100,6 +1146,9 @@ void _applies(NodeKind k, Style s, String path) {
       case NScreen():
         _g2('\$path.style.fg',
             'a router bears no type; fg belongs to text-bearing nodes (text, button, input)');
+      case NIf():
+        _g2('\$path.style.fg',
+            'a conditional bears no type; fg belongs to text-bearing nodes (text, button, input)');
     }
   }
   if (s.motion != null) {
@@ -1127,6 +1176,9 @@ void _applies(NodeKind k, Style s, String path) {
       case NScreen():
         _g2('\$path.style.motion',
             'a router has no state flips; motion belongs to interactive nodes (button, input)');
+      case NIf():
+        _g2('\$path.style.motion',
+            'a conditional has no state flips; motion belongs to interactive nodes (button, input)');
     }
   }
   if (s.step != null) {
@@ -1148,6 +1200,9 @@ void _applies(NodeKind k, Style s, String path) {
       case NScreen():
         _g2('\$path.style.step',
             'a router bears no type; steps belong to text-bearing nodes (text, button, input)');
+      case NIf():
+        _g2('\$path.style.step',
+            'a conditional bears no type; steps belong to text-bearing nodes (text, button, input)');
     }
   }
 }
@@ -1155,7 +1210,7 @@ void _applies(NodeKind k, Style s, String path) {
 void _index(Node n, Map<String, NodeKind> kinds) {
   if (!kinds.containsKey(n.id)) kinds[n.id] = n.k;
   switch (n.k) {
-    case NStack(kids: final kids):
+    case NStack(kids: final kids) || NIf(kids: final kids):
       for (final kid in kids) {
         _indexEntry(kid, kinds);
       }
@@ -1171,14 +1226,14 @@ void _index(Node n, Map<String, NodeKind> kinds) {
       for (final kid in kids) {
         _indexEntry(kid, kinds);
       }
-    case NText() || NButton() || NInput() || NImg() || NPath():
+    case NText() || NButton() || NInput() || NImg() || NPath() || NIf():
   }
 }
 
 void _indexEntry(ChildEntry e, Map<String, NodeKind> kinds) {
   if (!kinds.containsKey(e.id)) kinds[e.id] = e.k;
   switch (e.k) {
-    case NStack(kids: final kids):
+    case NStack(kids: final kids) || NIf(kids: final kids):
       for (final kid in kids) {
         _indexEntry(kid, kinds);
       }
@@ -1194,13 +1249,13 @@ void _indexEntry(ChildEntry e, Map<String, NodeKind> kinds) {
       for (final kid in kids) {
         _indexEntry(kid, kinds);
       }
-    case NText() || NButton() || NInput() || NImg() || NPath():
+    case NText() || NButton() || NInput() || NImg() || NPath() || NIf():
   }
 }
 
 void _indexInsideEach(Node n, Map<String, bool> inEach, bool inside) {
   switch (n.k) {
-    case NStack(kids: final kids):
+    case NStack(kids: final kids) || NIf(kids: final kids):
       for (final kid in kids) {
         _indexInsideEachEntry(kid, inEach, inside);
       }
@@ -1216,14 +1271,14 @@ void _indexInsideEach(Node n, Map<String, bool> inEach, bool inside) {
       for (final kid in kids) {
         _indexInsideEachEntry(kid, inEach, inside);
       }
-    case NText() || NButton() || NInput() || NImg() || NPath():
+    case NText() || NButton() || NInput() || NImg() || NPath() || NIf():
   }
 }
 
 void _indexInsideEachEntry(ChildEntry e, Map<String, bool> inEach, bool inside) {
   if (inside) inEach[e.id] = true;
   switch (e.k) {
-    case NStack(kids: final kids):
+    case NStack(kids: final kids) || NIf(kids: final kids):
       for (final kid in kids) {
         _indexInsideEachEntry(kid, inEach, inside);
       }
@@ -1239,7 +1294,7 @@ void _indexInsideEachEntry(ChildEntry e, Map<String, bool> inEach, bool inside) 
       for (final kid in kids) {
         _indexInsideEachEntry(kid, inEach, inside);
       }
-    case NText() || NButton() || NInput() || NImg() || NPath():
+    case NText() || NButton() || NInput() || NImg() || NPath() || NIf():
   }
 }
 
@@ -1247,6 +1302,17 @@ void _check(Node n, String path, Map<String, bool> seen, Map<String, Ty> cellTy,
     Map<String, bool> derived) {
   switch (n.k) {
     case NStack(kids: final kids):
+      _dup(n, path, seen);
+      for (var i = 0; i < kids.length; i++) {
+        _checkEntry(kids[i], '\$path.kids[$i]', seen, cellTy, derived);
+      }
+    case NIf(predicate: final pred, kids: final kids):
+      if (!cellTy.containsKey(pred)) _g2('\$path.predicate', 'no cell named "$pred"');
+      final held = cellTy[pred]!;
+      if (!Ir.eqTy(held, const TBool())) {
+        _g2('\$path.predicate',
+            'if predicate cell "$pred" is ${Ir.tyName(held)}, if needs a bool');
+      }
       _dup(n, path, seen);
       for (var i = 0; i < kids.length; i++) {
         _checkEntry(kids[i], '\$path.kids[$i]', seen, cellTy, derived);
@@ -1269,13 +1335,15 @@ void _check(Node n, String path, Map<String, bool> seen, Map<String, Ty> cellTy,
             'input binds cell "$cell" which is ${Ir.tyName(held)}, inputs need str');
       }
       _dup(n, path, seen);
-    case NEach(src: final src, kids: final kids):
+    case NEach(src: final src, kids: final kids, offset: final off, limit: final lim):
       if (!cellTy.containsKey(src)) _g2('\$path.src', 'no cell named "$src"');
       final held = cellTy[src]!;
       if (held is! TList) {
         _g2('\$path.src',
             'each source cell "$src" is ${Ir.tyName(held)}, each needs a list');
       }
+      _checkWindowExpr(off, path, cellTy, 'offset');
+      _checkWindowExpr(lim, path, cellTy, 'limit');
       _dup(n, path, seen);
       for (var i = 0; i < kids.length; i++) {
         _checkEntry(kids[i], '\$path.kids[$i]', seen, cellTy, derived);
@@ -1309,6 +1377,16 @@ void _checkEntry(ChildEntry e, String path, Map<String, bool> seen,
       for (var i = 0; i < kids.length; i++) {
         _checkEntry(kids[i], '\$path.kids[$i]', seen, cellTy, derived);
       }
+    case NIf(predicate: final pred, kids: final kids):
+      if (!cellTy.containsKey(pred)) _g2('\$path.predicate', 'no cell named "$pred"');
+      final held = cellTy[pred]!;
+      if (!Ir.eqTy(held, const TBool())) {
+        _g2('\$path.predicate',
+            'if predicate cell "$pred" is ${Ir.tyName(held)}, if needs a bool');
+      }
+      for (var i = 0; i < kids.length; i++) {
+        _checkEntry(kids[i], '\$path.kids[$i]', seen, cellTy, derived);
+      }
     case NText():
       // No action seat.
       break;
@@ -1327,13 +1405,15 @@ void _checkEntry(ChildEntry e, String path, Map<String, bool> seen,
         _g2('\$path.cell',
             'input binds cell "$cell" which is ${Ir.tyName(held)}, inputs need str');
       }
-    case NEach(src: final src, kids: final kids):
+    case NEach(src: final src, kids: final kids, offset: final off, limit: final lim):
       if (!cellTy.containsKey(src)) _g2('\$path.src', 'no cell named "$src"');
       final held = cellTy[src]!;
       if (held is! TList) {
         _g2('\$path.src',
             'each source cell "$src" is ${Ir.tyName(held)}, each needs a list');
       }
+      _checkWindowExpr(off, path, cellTy, 'offset');
+      _checkWindowExpr(lim, path, cellTy, 'limit');
       for (var i = 0; i < kids.length; i++) {
         _checkEntry(kids[i], '\$path.kids[$i]', seen, cellTy, derived);
       }
@@ -1444,6 +1524,19 @@ void _predOperand(Fn f, Ty inn, Map<String, Ty> cellTy, String path) {
   }
 }
 
+/// Gate 2: offset/limit expressions must yield int. A null expression is
+/// valid (means "no window"). An int literal is valid. A cell reference must
+/// name an int cell.
+void _checkWindowExpr(
+    Expr? expr, String path, Map<String, Ty> cellTy, String label) {
+  if (expr == null) return;
+  final got = _exprTy(expr, cellTy, '\$path.$label');
+  if (got != null && !Ir.eqTy(got, const TInt())) {
+    _g2('\$path.$label',
+        '$label is ${Ir.tyName(got)}, window wants an int');
+  }
+}
+
 void _actTypes(ActionData act, String path, Map<String, Ty> cellTy,
     Map<String, bool> derived) {
   final cell = _actCell(act);
@@ -1533,6 +1626,9 @@ void _actTypes(ActionData act, String path, Map<String, Ty> cellTy,
       if (theld is! TList) {
         _g2('\$path.act.to', 'move needs a list destination, "$tc" is ${Ir.tyName(theld)}');
       }
+    case ARetry(inner: final inner):
+      // Recurse into the inner action — it carries the actual cell reference.
+      _actTypes(inner, path, cellTy, derived);
   }
 }
 
@@ -1552,6 +1648,8 @@ String _actCell(ActionData a) {
       return p.root;
     case AMove(from: final f, to: final _, key: final _, before: final _):
       return f;
+    case ARetry(inner: final inner):
+      return _actCell(inner);
   }
 }
 

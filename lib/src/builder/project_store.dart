@@ -9,7 +9,6 @@
 import 'dart:convert';
 
 import '../ai/generator.dart';
-import '../ir/ir.dart';
 import 'persistence.dart';
 
 /// One project — a prompt, the generated IR, and metadata.

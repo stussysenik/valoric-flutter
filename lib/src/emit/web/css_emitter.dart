@@ -272,7 +272,7 @@ class CssEmitter {
         case NStack(kids: final kids) ||
               NEach(kids: final kids) ||
               NGrid(kids: final kids) ||
-              NScreen(kids: final kids):
+              NScreen(kids: final kids) || NIf(kids: final kids):
           for (final c in kids) {
             walk(c.k, c.id, c.style);
           }

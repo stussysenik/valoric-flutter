@@ -147,7 +147,8 @@ class SemanticTree {
             },
           NStack(kids: final kids) ||
           NEach(kids: final kids) ||
-          NGrid(kids: final kids) =>
+          NGrid(kids: final kids) ||
+          NIf(kids: final kids) =>
             {for (final c in kids) walk(c.k)},
           NText() || NButton() || NInput() || NImg() || NPath() => {},
         };
@@ -159,7 +160,7 @@ class SemanticTree {
       Rt rt, String id, NodeKind k, Role role, Set<String> screenAtCells) {
     final r = _roleFor(k, role);
     switch (k) {
-      case NStack(kids: final kids):
+      case NStack(kids: final kids) || NIf(kids: final kids):
         return SemanticNode(
           id: id,
           role: r,
@@ -239,6 +240,7 @@ class SemanticTree {
       NGrid() => SemanticRole.none,
       NScreen() => SemanticRole.region,
       NPath() => SemanticRole.image,
+      NIf() => SemanticRole.none,
     };
     return switch (role) {
       Role.rHead => SemanticRole.heading,
@@ -261,6 +263,8 @@ class SemanticTree {
       ASet(cell: final cell, to: final to) =>
         screenAtCells.contains(cell) && to is VStr ? to.value : null,
       AToggle() || AIncr() || AAppend() || ADrop() || APatch() || AMove() => null,
+      ARetry(inner: final inner) =>
+          _transition(label, inner, screenAtCells).targetScreen,
     };
     return SemanticTransition(
       label: label,

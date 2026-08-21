@@ -309,6 +309,16 @@ class AMove extends ActionData {
   const AMove(this.from, this.to, this.key, this.before);
 }
 
+/// Optimistic retry: wraps [inner] and retries up to [maxAttempts] times with
+/// exponential backoff on SRefusal. Backoff delay = baseDelayMs * 2^attempt.
+/// Composes with any action (set, append, patch, move) without modifying it.
+class ARetry extends ActionData {
+  final ActionData inner;
+  final int maxAttempts;
+  final int baseDelayMs;
+  const ARetry(this.inner, this.maxAttempts, this.baseDelayMs);
+}
+
 // A child with a stable identity, a fractional position for ordering, and a node
 // kind. pos is a base-62 fraction between neighbours — only the moved child's
 // pos changes on reorder. role lives here as well as on Node: a stack's kids are
@@ -360,7 +370,11 @@ class NInput extends NodeKind {
 class NEach extends NodeKind {
   final String src;
   final List<ChildEntry> kids;
-  const NEach(this.src, this.kids);
+  /// Optional offset (start index) for windowed rendering. Null = 0.
+  final Expr? offset;
+  /// Optional limit (max items) for windowed rendering. Null = all items.
+  final Expr? limit;
+  const NEach(this.src, this.kids, {this.offset, this.limit});
 }
 
 class NImg extends NodeKind {
@@ -394,6 +408,17 @@ class NScreen extends NodeKind {
 class NPath extends NodeKind {
   final List<PathCmd> cmds;
   const NPath(this.cmds);
+}
+
+/// Conditional rendering: renders [kids] when [predicate] evaluates to true,
+/// renders [SizedBox.shrink()] (nothing) when false. The predicate must be
+/// a cell reference holding VBool — gate 1 enforces this. Composes with
+/// every parent (Stack, Grid, Each, Screen) because it's just another child
+/// whose visibility is data-driven.
+class NIf extends NodeKind {
+  final String predicate;
+  final List<ChildEntry> kids;
+  const NIf(this.predicate, this.kids);
 }
 
 /// One command in a vector path. Coordinates are lattice-quantised integers;
@@ -451,16 +476,27 @@ class PClose extends PathCmd {
   const PClose();
 }
 
-// A cell states exactly one origin: an init value written into the document, or
-// an expression it is derived from. Both seats are nullable and gate 1 refuses
-// both together and neither at all.
+// Configuration for a live cell: an external stream binding. The evaluator
+// never subscribes — the caller owns the subscription and pulses with a Write
+// when data arrives. [parser] is an optional expression to transform incoming
+// data before the write (defaults to identity for str cells, or VInt(0) for int).
+class LiveConfig {
+  final String uri;
+  final Expr? parser;
+  const LiveConfig(this.uri, this.parser);
+}
+
+// A cell states exactly one origin: an init value written into the document, an
+// expression it is derived from, or a live stream binding. All three seats are
+// nullable and gate 1 refuses any combination that is not exactly one.
 class Cell {
   final String id;
   final Ty ty;
   final Val? init;
   final Expr? from;
+  final LiveConfig? live;
 
-  const Cell(this.id, this.ty, {this.init, this.from});
+  const Cell(this.id, this.ty, {this.init, this.from, this.live});
 }
 
 class EdgeData {
@@ -1001,6 +1037,7 @@ class Ir {
         (NGrid(), _) => false,
         (NScreen(), _) => false,
         (NPath(), _) => false,
+        (NIf(), _) => false,
       };
 
   static String kindName(NodeKind k) => switch (k) {
@@ -1013,6 +1050,7 @@ class Ir {
         NGrid() => 'grid',
         NScreen() => 'screen',
         NPath() => 'path',
+        NIf() => 'if',
       };
 
   // The first string a document says, in document order — what a rendering names
@@ -1024,7 +1062,7 @@ class Ir {
       case NStack(kids: final kids) ||
             NEach(kids: final kids) ||
             NGrid(kids: final kids) ||
-            NScreen(kids: final kids):
+            NScreen(kids: final kids) || NIf(kids: final kids):
         final sorted = [...kids]..sort((a, b) => a.pos.compareTo(b.pos));
         for (final kid in sorted) {
           final t = firstText(kid.k);
@@ -1194,6 +1232,7 @@ class Ir {
         ADrop() => 'drop',
         APatch() => 'patch',
         AMove() => 'move',
+        ARetry() => 'retry',
       };
 
   static Dir? readDir(String s) => switch (s) {
@@ -1422,7 +1461,8 @@ class Ir {
 
   static Cell copyCell(Cell c) => Cell(c.id, c.ty,
       init: c.init == null ? null : copyVal(c.init!),
-      from: c.from == null ? null : copyExpr(c.from!));
+      from: c.from == null ? null : copyExpr(c.from!),
+      live: c.live);
 
   static EdgeData copyEdge(EdgeData e) => EdgeData(e.src, e.fn, e.dst, e.slot);
 
@@ -1488,6 +1528,8 @@ class Ir {
         APatch(:final path, :final to) =>
           APatch(Path(path.root, [...path.steps]), copyVal(to)),
         AMove() => a,
+        ARetry(:final inner, :final maxAttempts, :final baseDelayMs) =>
+            ARetry(copyAct(inner), maxAttempts, baseDelayMs),
       };
 
   /// Deep-copies a path command. NURBS payloads are copied (pts, degree, knots).
@@ -1508,14 +1550,16 @@ class Ir {
         NText(:final content) => NText(content),
         NButton(:final label, :final act) => NButton(label, copyAct(act)),
         NInput(:final cell, :final placeholder) => NInput(cell, placeholder),
-        NEach(:final src, :final kids) =>
-          NEach(src, kids.map(copyEntry).toList()),
+        NEach(:final src, :final kids, :final offset, :final limit) =>
+          NEach(src, kids.map(copyEntry).toList(), offset: offset, limit: limit),
         NImg(:final src, :final alt) => NImg(src, alt),
         NGrid(:final cols, :final gap, :final kids) =>
           NGrid(cols, gap, kids.map(copyEntry).toList()),
         NScreen(:final at, :final kids) =>
           NScreen(at, kids.map(copyEntry).toList()),
         NPath(:final cmds) => NPath([for (final c in cmds) copyCmd(c)]),
+        NIf(:final predicate, :final kids) =>
+          NIf(predicate, kids.map(copyEntry).toList()),
       };
 
   static ChildEntry copyEntry(ChildEntry e) => ChildEntry(e.id, e.pos,
@@ -1533,12 +1577,13 @@ class Ir {
         case NStack(kids: final kids) ||
               NEach(kids: final kids) ||
               NGrid(kids: final kids) ||
-              NScreen(kids: final kids):
+              NScreen(kids: final kids) ||
+              NIf(kids: final kids):
           for (final c in kids) {
             out.add(c.id);
             walk(c.k);
           }
-        case NText() || NButton() || NInput() || NImg() || NPath():
+        case NText() || NButton() || NInput() || NImg() || NPath() || NIf():
           break;
       }
     }

@@ -62,6 +62,7 @@ StyleReadback collectStyleTokens(App app) {
       NEach(kids: final k) => k,
       NGrid(kids: final k) => k,
       NScreen(kids: final k) => k,
+      NIf(kids: final k) => k,
       NText() || NButton() || NInput() || NImg() || NPath() => const <ChildEntry>[],
     };
     for (final child in kids) {

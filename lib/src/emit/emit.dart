@@ -321,8 +321,8 @@ class Emit {
       case NInput(cell: final cell, placeholder: final p):
         return _Input(
             rt: rt, id: n.id, cell: cell, placeholder: p, style: n.style, step: step, cfg: cfg);
-      case NEach(src: final src, kids: final kids):
-        return _each(rt, src, kids, step);
+      case NEach(src: final src, kids: final kids, offset: final off, limit: final lim):
+        return _each(rt, src, kids, step, offset: off, limit: lim);
       case NImg(src: final s, alt: final a):
         return _img(s, a);
       case NPath(:final cmds):
@@ -331,7 +331,25 @@ class Emit {
         return _grid(rt, kids, c, g, step, cfg);
       case NScreen(at: final at, kids: final kids):
         return _screen(rt, at, kids, step);
+      case NIf(predicate: final pred, kids: final kids):
+        return _nif(rt, pred, kids, step, cfg);
     }
+  }
+
+  static Widget _nif(
+      Rt rt, String pred, List<ChildEntry> kids, StepFn step, ParametricConfig cfg) {
+    final cond = switch (rt.cells[pred]) {
+      VBool(value: final b) => b,
+      _ => false,
+    };
+    if (!cond) return const SizedBox.shrink();
+    final children = kids
+        .map((e) => node(rt, Node(e.id, e.k, style: e.style, role: e.role), step))
+        .toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: children,
+    );
   }
 
   static Widget _stack(Rt rt, List<ChildEntry> kids, Dir d, SpaceRank g,
@@ -359,14 +377,21 @@ class Emit {
     );
   }
 
-  static Widget _each(
-      Rt rt, String src, List<ChildEntry> kids, StepFn step) {
-    final items = switch (rt.cells[src]) {
+  static Widget _each(Rt rt, String src, List<ChildEntry> kids, StepFn step,
+      {Expr? offset, Expr? limit}) {
+    final allItems = switch (rt.cells[src]) {
       VList(items: final its) => its,
       _ => const <Val>[],
     };
+    // Resolve window from offset/limit expressions (null = full list).
+    final start = _resolveWindowInt(rt, offset, 0);
+    final end = limit == null
+        ? allItems.length
+        : start + _resolveWindowInt(rt, limit, allItems.length);
+    final slice = allItems.sublist(
+        start.clamp(0, allItems.length), end.clamp(0, allItems.length));
     final rows = <Widget>[];
-    for (final item in items) {
+    for (final item in slice) {
       final key = switch (Ir.resolve(item, [PField('key')])) {
         VStr(value: final k) => k,
         _ => '',
@@ -512,6 +537,17 @@ class Emit {
       if (i != children.length - 1) out.add(SizedBox(height: gap, width: gap));
     }
     return out;
+  }
+
+  /// Resolves a window expression (offset/limit) to an int. Null → default.
+  static int _resolveWindowInt(Rt rt, Expr? expr, int defaultValue) {
+    if (expr == null) return defaultValue;
+    final val = Ir.eval(
+        expr, (c) => rt.cells[c] ?? Ir.zero(rt.cellTy[c]!), (_) => const VStr(''));
+    return switch (val) {
+      VInt(value: final i) => i,
+      _ => defaultValue,
+    };
   }
 }
 

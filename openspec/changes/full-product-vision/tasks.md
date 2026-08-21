@@ -39,8 +39,9 @@ These tasks close the payment loop. Without these, the product cannot earn a dol
       to transaction history. Updates within 1 second of burn.
 - [ ] 2.4 Implement free trial: award 3 credits to new users on first sign-in via
       `users:signIn` mutation. Display welcome message.
-- [ ] 2.5 Add transaction history view: chronological list with date, type, amount,
-      resulting balance.
+- [ ] 2.5 Add transaction history view (`specs/transaction-history/spec.md`): chronological
+      list with date, type, amount, resulting balance. Filters by type (purchase/usage/all).
+      Trial credits distinguished with a "Trial" badge.
 
 ## 3. Revenue path — Buy credits UI
 

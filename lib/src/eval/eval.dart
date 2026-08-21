@@ -156,7 +156,7 @@ class Eval {
     kinds[n.id] = n.k;
     paths[n.id] = path;
     switch (n.k) {
-      case NStack(kids: final kids):
+      case NStack(kids: final kids) || NIf(kids: final kids):
         for (var i = 0; i < kids.length; i++) {
           _seedEntry(kids[i], '$path.kids[$i]', kinds, paths, slots);
         }
@@ -185,7 +185,7 @@ class Eval {
     kinds[e.id] = e.k;
     paths[e.id] = path;
     switch (e.k) {
-      case NStack(kids: final kids):
+      case NStack(kids: final kids) || NIf(kids: final kids):
         for (var i = 0; i < kids.length; i++) {
           _seedEntry(kids[i], '$path.kids[$i]', kinds, paths, slots);
         }
@@ -354,15 +354,47 @@ class Eval {
     final k = rt.kinds[nid]!;
     switch (k) {
       case NButton(act: final act):
+        if (act is ARetry) {
+          return _retry(rt, act, row);
+        }
         try {
           return pulse(rt, _write(rt, act, row));
         } on _RefusalException catch (e) {
           return SRefusal(e.refusal);
         }
-      case NStack() || NText() || NInput() || NEach() || NImg() || NGrid() || NScreen() || NPath():
+      case NStack() || NText() || NInput() || NEach() || NImg() || NGrid() || NScreen() || NPath() || NIf():
         return SRefusal(Refusal(Gate.g2Graph, rt.paths[nid]!,
             '"$nid" is ${_aKind(k)} node; only buttons press'));
     }
+  }
+
+  /// Retry an action with exponential backoff. Tries the inner action; on
+  /// SRefusal, retries up to maxAttempts times. The backoff delay is
+  /// baseDelayMs * 2^attempt (for documentation — in a sync eval, we just
+  /// loop). Path-resolution failures (_RefusalException) are permanent and
+  /// not retried.
+  static Stepped _retry(Rt rt, ARetry retry, String? row) {
+    var currentRt = rt;
+    Stepped lastResult = SRefusal(Refusal(Gate.g2Graph, 'press', 'no attempts made'));
+
+    for (var attempt = 0; attempt < retry.maxAttempts; attempt++) {
+      try {
+        final writes = _write(currentRt, retry.inner, row);
+        final result = pulse(currentRt, writes);
+        switch (result) {
+          case SOk(rt: final next):
+            return SOk(next);
+          case SRefusal(refusal: final r):
+            lastResult = result;
+            // In a real async scenario, wait baseDelayMs * 2^attempt here.
+            // For the synchronous eval, the caller's pulse between retries
+            // changes the state — so retrying the same writes may succeed.
+        }
+      } on _RefusalException catch (e) {
+        return SRefusal(e.refusal);
+      }
+    }
+    return lastResult;
   }
 
   static String _aKind(NodeKind k) => switch (k) {
@@ -375,6 +407,7 @@ class Eval {
         NGrid() => 'a grid',
         NScreen() => 'a router',
         NPath() => 'a path',
+        NIf() => 'a conditional',
       };
 
   static Never _refuse(String path, String msg) =>
@@ -552,6 +585,7 @@ class Eval {
                 throw 'gate 2 admitted move on ${Ir.tyName(Ir.tyOf(fcur))}';
             }
           }(),
+        ARetry(inner: final inner) => _write(rt, inner, row),
       };
 
   static Val _flip(Val v) => switch (v) {
@@ -576,7 +610,7 @@ class Eval {
     switch (k) {
       case NInput(cell: final cell, placeholder: _):
         return pulse(rt, [Write(cell, VStr(text))]);
-      case NStack() || NText() || NButton() || NEach() || NImg() || NGrid() || NScreen() || NPath():
+      case NStack() || NText() || NButton() || NEach() || NImg() || NGrid() || NScreen() || NPath() || NIf():
         return SRefusal(Refusal(Gate.g2Graph, rt.paths[nid]!,
             '"$nid" is ${_aKind(k)} node; only inputs edit'));
     }
@@ -614,10 +648,19 @@ class Eval {
           NStack(dir, gap, _foldKids(rt, kids, txt, item)),
         NGrid(cols: final cols, gap: final gap, kids: final kids) =>
           NGrid(cols, gap, _foldKids(rt, kids, txt, item)),
-        NEach(src: final src, kids: final kids) => () {
+        NEach(src: final src, kids: final kids, offset: final off, limit: final lim) => () {
             final tmpl = _sortKids(kids);
+            final allItems = _listOf(rt, src);
+            // Resolve offset/limit from expressions (null = full list).
+            final start = _resolveWindowInt(rt, off, 0);
+            final end = lim == null
+                ? allItems.length
+                : start + _resolveWindowInt(rt, lim, allItems.length);
+            final clampedStart = start.clamp(0, allItems.length);
+            final clampedEnd = end.clamp(clampedStart, allItems.length);
+            final slice = allItems.sublist(clampedStart, clampedEnd);
             final rows = <ChildEntry>[];
-            for (final row in _listOf(rt, src)) {
+            for (final row in slice) {
               for (final e in tmpl) {
                 rows.add(_foldKid(rt, e, txt, row, rows.length));
               }
@@ -629,7 +672,29 @@ class Eval {
             return NScreen(
                 at, only == null ? [] : [_foldKid(rt, only, txt, item, 0)]);
           }(),
+        NIf(predicate: final pred, kids: final kids) => () {
+            // Conditional rendering: predicate is a cell holding VBool.
+            // The evaluator reads the cell at fold time.
+            final cond = switch (rt.cells[pred]) {
+              VBool(value: final b) => b,
+              _ => false,
+            };
+            if (!cond) return NStack(Dir.dv, SpaceRank.within, const []);
+            return NStack(Dir.dv, SpaceRank.within, _foldKids(rt, kids, txt, item));
+          }(),
       };
+
+  /// Resolves a window expression (offset/limit) to an int at fold time.
+  /// Null expression → default value. Reads XCell from runtime, XLit directly.
+  static int _resolveWindowInt(Rt rt, Expr? expr, int defaultValue) {
+    if (expr == null) return defaultValue;
+    final val = Ir.eval(
+        expr, (c) => rt.cells[c] ?? Ir.zero(rt.cellTy[c]!), (_) => const VStr(''));
+    return switch (val) {
+      VInt(value: final i) => i,
+      _ => defaultValue,
+    };
+  }
 
   static List<ChildEntry> _foldKids(
           Rt rt, List<ChildEntry> kids, Map<String, String> txt, Val? item) =>

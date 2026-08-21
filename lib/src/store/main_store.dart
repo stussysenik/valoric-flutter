@@ -1,8 +1,6 @@
-import 'dart:convert';
 import 'dart:html' as html;
 
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 
 import '../ai/enhanced_mock_generator.dart';
 import '../ai/generator.dart';

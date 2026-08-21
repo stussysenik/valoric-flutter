@@ -89,11 +89,11 @@ List<PaletteTarget> buildTargets({
           }
         case NStack(kids: final kids) ||
               NEach(kids: final kids) ||
-              NGrid(kids: final kids):
+              NGrid(kids: final kids) || NIf(kids: final kids):
           for (final c in kids) {
             walk(c.k);
           }
-        case NText() || NButton() || NInput() || NImg() || NPath():
+        case NText() || NButton() || NInput() || NImg() || NPath() || NIf():
           break;
       }
     }

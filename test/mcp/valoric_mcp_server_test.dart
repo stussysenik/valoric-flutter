@@ -56,10 +56,9 @@ void main() {
 
     test('tools/list exposes exactly five tools', () async {
       final resp = await call('tools/list', 2);
-      final tools =
-          (resp['result'] as Map)['tools'].cast<Map<String, Object?>>();
+      final tools = (resp['result'] as Map)['tools'] as List<dynamic>;
       expect(tools, hasLength(5));
-      final names = tools.map((t) => t['name'] as String).toSet();
+      final names = tools.map((t) => (t as Map<String, Object?>)['name'] as String).toSet();
       expect(names, {
         'create_app',
         'validate_app',
@@ -179,7 +178,7 @@ void main() {
         'jsonrpc': '2.0',
         'id': 1,
         'method': 'bogus',
-        'params': {},
+        'params': <String, Object?>{},
       });
       final resp = await server.handleLine(req);
       expect(resp, isNotNull);
@@ -196,7 +195,7 @@ void main() {
       final req = jsonEncode({
         'jsonrpc': '2.0',
         'method': 'initialized',
-        'params': {},
+        'params': <String, Object?>{},
       });
       final resp = await server.handleLine(req);
       expect(resp, isNull);

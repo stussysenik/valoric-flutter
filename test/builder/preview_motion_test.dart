@@ -10,7 +10,6 @@ import 'package:valoric/src/ai/mock_generator.dart';
 import 'package:valoric/src/ir/ir.dart';
 import 'package:valoric/src/ir/parse.dart';
 import 'package:valoric/src/builder/preview_canvas.dart';
-import 'package:valoric/src/builder/templates.dart';
 
 void main() {
   const viewport = Size(1440, 900);

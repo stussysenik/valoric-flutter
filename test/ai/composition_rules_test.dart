@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:valoric/src/ai/composition_rules.dart';
 import 'package:valoric/src/canonical/json_value.dart';
-import 'package:valoric/src/ir/ir.dart';
 
 void main() {
   group('CompositionRules.analyze', () {
@@ -96,8 +95,8 @@ void main() {
           'A dashboard with forms and API fetching');
       final json = arch.toJson();
       expect(json['primary'], isNotNull);
-      expect(json['features'], isA<List>());
-      expect(json['packages'], isA<List>());
+      expect(json['features'], isA<List<dynamic>>());
+      expect(json['packages'], isA<List<dynamic>>());
     });
   });
 

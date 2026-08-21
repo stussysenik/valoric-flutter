@@ -257,6 +257,11 @@ class _PropertiesPanelState extends State<PropertiesPanel> {
         return [_prop('Source cell', s, fg, fgMuted, border)];
       case NPath():
         return [_prop('Path', '${k.cmds.length} commands', fg, fgMuted, border)];
+      case NIf(predicate: final pred, kids: final kids):
+        return [
+          _prop('Predicate', pred, fg, fgMuted, border),
+          _prop('Kids', '${kids.length} child(ren)', fg, fgMuted, border),
+        ];
     }
   }
 
@@ -301,11 +306,11 @@ class _PropertiesPanelState extends State<PropertiesPanel> {
         case NStack(kids: final kids) ||
               NEach(kids: final kids) ||
               NGrid(kids: final kids) ||
-              NScreen(kids: final kids):
+              NScreen(kids: final kids) || NIf(kids: final kids):
           for (final c in kids) {
             walk(c.k, c.id);
           }
-        case NText() || NButton() || NInput() || NImg() || NPath():
+        case NText() || NButton() || NInput() || NImg() || NPath() || NIf():
           break;
       }
     }

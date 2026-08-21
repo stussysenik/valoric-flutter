@@ -132,7 +132,7 @@ void main() {
       expect(json['score'], isA<double>());
       expect(json['grade'], isA<String>());
       expect(json['passesParse'], isA<bool>());
-      expect(json['criteria'], isA<List>());
+      expect(json['criteria'], isA<List<dynamic>>());
     });
   });
 }

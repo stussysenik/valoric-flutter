@@ -20,7 +20,7 @@ import 'package:valoric/src/ir/parse.dart';
 String? _firstTextId(NodeKind k) => switch (k) {
       NText() => null, // child id lives on the enclosing ChildEntry, walked below
       NStack(kids: final ks) || NEach(kids: final ks) || NGrid(kids: final ks) ||
-      NScreen(kids: final ks) =>
+      NScreen(kids: final ks) || NIf(kids: final ks) =>
         ks.map((e) => e.k is NText ? e.id : _firstTextId(e.k)).firstWhere(
             (r) => r != null,
             orElse: () => null,
@@ -33,7 +33,7 @@ String? _firstTextId(NodeKind k) => switch (k) {
 String? _firstText(NodeKind k) => switch (k) {
       NText(content: final c) => c,
       NStack(kids: final ks) || NEach(kids: final ks) || NGrid(kids: final ks) ||
-      NScreen(kids: final ks) =>
+      NScreen(kids: final ks) || NIf(kids: final ks) =>
         ks.map((e) => _firstText(e.k)).firstWhere((r) => r != null, orElse: () => null),
       NButton() || NInput() || NImg() || NPath() => null,
     };

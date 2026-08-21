@@ -125,7 +125,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
   String? _codeError;
 
   // Content mode: text nodes as inline-editable fields.
-  bool _contentEditEnabled = false;
+  final bool _contentEditEnabled = false;
   final Map<String, String> _contentOverrides = {};
 
   // Design philosophy for the whole IDE surface.
@@ -813,11 +813,11 @@ class _BuilderScreenState extends State<BuilderScreen> {
         case NStack(kids: final kids) ||
               NEach(kids: final kids) ||
               NGrid(kids: final kids) ||
-              NScreen(kids: final kids):
+              NScreen(kids: final kids) || NIf(kids: final kids):
           for (final c in kids) {
             walk(c.k);
           }
-        case NText() || NButton() || NInput() || NImg() || NPath():
+        case NText() || NButton() || NInput() || NImg() || NPath() || NIf():
           break;
       }
     }
@@ -905,11 +905,11 @@ class _BuilderScreenState extends State<BuilderScreen> {
           }
         case NStack(kids: final kids) ||
               NEach(kids: final kids) ||
-              NGrid(kids: final kids):
+              NGrid(kids: final kids) || NIf(kids: final kids):
           for (final c in kids) {
             walk(c.k);
           }
-        case NText() || NButton() || NInput() || NImg() || NPath():
+        case NText() || NButton() || NInput() || NImg() || NPath() || NIf():
           break;
       }
     }
@@ -1715,39 +1715,42 @@ class _CenterTabStrip extends StatelessWidget {
         color: BuilderTheme.panelBgOf(context),
         border: Border(bottom: BorderSide(color: border)),
       ),
-      child: Row(
-        children: [
-          const SizedBox(width: 8),
-          _chip('Visual', Icons.visibility_outlined, !codeMode, fg, fgMuted, accent, border, onToggleCodeMode),
-          _chip('Code', Icons.code_outlined, codeMode, fg, fgMuted, accent, accent, () {
-            if (!codeMode) onToggleCodeMode();
-          }),
-          if (!codeMode) ...[
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
             const SizedBox(width: 8),
-            _chip('Preview', Icons.play_circle_outlined, !showGraph && !showWeb && !showEditor && !showDashboard, fg, fgMuted, accent, border, () {
-              onToggle(false);
-              onToggleWeb(false);
-              onToggleEditor(false);
-              onToggleDashboard(false);
+            _chip('Visual', Icons.visibility_outlined, !codeMode, fg, fgMuted, accent, border, onToggleCodeMode),
+            _chip('Code', Icons.code_outlined, codeMode, fg, fgMuted, accent, accent, () {
+              if (!codeMode) onToggleCodeMode();
             }),
+            if (!codeMode) ...[
+              const SizedBox(width: 8),
+              _chip('Preview', Icons.play_circle_outlined, !showGraph && !showWeb && !showEditor && !showDashboard, fg, fgMuted, accent, border, () {
+                onToggle(false);
+                onToggleWeb(false);
+                onToggleEditor(false);
+                onToggleDashboard(false);
+              }),
 
-            // Inspection modes (Graph/Web/Editor/Dashboard) only once an app
-            // exists to inspect — they'd otherwise collide with the empty
-            // state's example-prompt chips (e.g. "Dashboard").
-            if (hasDocument) ...[
-              _chip('Graph', Icons.hub_outlined, showGraph, fg, fgMuted, accent, border, () => onToggle(true)),
-              _chip('Web', Icons.language_outlined, showWeb, fg, fgMuted, accent, border, () => onToggleWeb(true)),
-              _chip('Editor', Icons.account_tree_outlined, showEditor, fg, fgMuted, accent, border, () => onToggleEditor(true)),
-              _chip('Overview', Icons.dashboard_outlined, showDashboard, fg, fgMuted, accent, border, () => onToggleDashboard(true)),
+              // Inspection modes (Graph/Web/Editor/Dashboard) only once an app
+              // exists to inspect — they'd otherwise collide with the empty
+              // state's example-prompt chips (e.g. "Dashboard").
+              if (hasDocument) ...[
+                _chip('Graph', Icons.hub_outlined, showGraph, fg, fgMuted, accent, border, () => onToggle(true)),
+                _chip('Web', Icons.language_outlined, showWeb, fg, fgMuted, accent, border, () => onToggleWeb(true)),
+                _chip('Editor', Icons.account_tree_outlined, showEditor, fg, fgMuted, accent, border, () => onToggleEditor(true)),
+                _chip('Overview', Icons.dashboard_outlined, showDashboard, fg, fgMuted, accent, border, () => onToggleDashboard(true)),
+              ],
             ],
+            const SizedBox(width: 8),
+            // Device frame toggle — preview at the shape the app is meant for
+            _deviceBtn(DeviceFrame.mobile, Icons.smartphone_outlined, fgMuted, accent, border),
+            _deviceBtn(DeviceFrame.tablet, Icons.tablet_outlined, fgMuted, accent, border),
+            _deviceBtn(DeviceFrame.desktop, Icons.desktop_windows_outlined, fgMuted, accent, border),
+            const SizedBox(width: 8),
           ],
-          const Spacer(),
-          // Device frame toggle — preview at the shape the app is meant for
-          _deviceBtn(DeviceFrame.mobile, Icons.smartphone_outlined, fgMuted, accent, border),
-          _deviceBtn(DeviceFrame.tablet, Icons.tablet_outlined, fgMuted, accent, border),
-          _deviceBtn(DeviceFrame.desktop, Icons.desktop_windows_outlined, fgMuted, accent, border),
-          const SizedBox(width: 8),
-        ],
+        ),
       ),
     );
   }

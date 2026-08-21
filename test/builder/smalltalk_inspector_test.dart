@@ -29,7 +29,7 @@ void main() {
             child: SmalltalkInspectorPanel(
               rawJson: generated.json,
               status: GenerationStatus.ready,
-              parsed: parsed as PApp,
+              parsed: parsed,
               history: history,
               parametricConfig: config,
               onParametricChanged: (c) => config = c,

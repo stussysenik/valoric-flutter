@@ -92,6 +92,7 @@ void main() {
         NEach(kids: final ks) => ks,
         NGrid(kids: final ks) => ks,
         NScreen(kids: final ks) => ks,
+        NIf(kids: final ks) => ks,
         NText() || NButton() || NInput() || NImg() || NPath() => const <ChildEntry>[],
       };
       for (final child in kids) {
@@ -123,6 +124,7 @@ void main() {
         NEach(kids: final ks) => ks,
         NGrid(kids: final ks) => ks,
         NScreen(kids: final ks) => ks,
+        NIf(kids: final ks) => ks,
         NText() || NButton() || NInput() || NImg() || NPath() => const <ChildEntry>[],
       };
       for (final child in kids) {

@@ -8,7 +8,6 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:valoric/src/builder/ide/architecture_graph.dart';
 import 'package:valoric/src/builder/ide/graph_scope.dart';
 import 'package:valoric/src/builder/ide/properties_panel.dart';
 import 'package:valoric/src/builder/ide/valoric_graph.dart';

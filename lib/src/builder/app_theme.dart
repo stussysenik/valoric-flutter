@@ -132,6 +132,9 @@ class BuilderTheme {
       isDarkOf(context) ? _darkFgMuted : _lightFgMuted;
   static Color fgFaintOf(BuildContext context) =>
       isDarkOf(context) ? _darkFgFaint : _lightFgFaint;
+  // Accent (interactive/highlight) tone. Stateless helper over the token so
+  // widgets that lack a theme-binding context (e.g. filter pills) can read it.
+  static Color accentOf(BuildContext context) => _accent;
 
   // Surface fills for panels and cards (defaults for static dark contexts)
   static const Color bgDeep = _darkBgDeep;

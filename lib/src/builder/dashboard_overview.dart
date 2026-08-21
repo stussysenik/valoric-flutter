@@ -197,11 +197,11 @@ class DashboardOverview extends StatelessWidget {
           }
         case NStack(kids: final kids) ||
               NEach(kids: final kids) ||
-              NGrid(kids: final kids):
+              NGrid(kids: final kids) || NIf(kids: final kids):
           for (final c in kids) {
             collect(c.k);
           }
-        case NText() || NButton() || NInput() || NImg() || NPath():
+        case NText() || NButton() || NInput() || NImg() || NPath() || NIf():
           break;
       }
     }
@@ -465,11 +465,11 @@ int _countNodes(NodeKind k) {
     case NStack(kids: final kids) ||
           NEach(kids: final kids) ||
           NGrid(kids: final kids) ||
-          NScreen(kids: final kids):
+          NScreen(kids: final kids) || NIf(kids: final kids):
       for (final c in kids) {
         count += _countNodes(c.k);
       }
-    case NText() || NButton() || NInput() || NImg() || NPath():
+    case NText() || NButton() || NInput() || NImg() || NPath() || NIf():
       break;
   }
   return count;
@@ -485,11 +485,11 @@ int _countScreens(NodeKind k) {
       }
     case NStack(kids: final kids) ||
           NEach(kids: final kids) ||
-          NGrid(kids: final kids):
+          NGrid(kids: final kids) || NIf(kids: final kids):
       for (final c in kids) {
         count += _countScreens(c.k);
       }
-    case NText() || NButton() || NInput() || NImg() || NPath():
+    case NText() || NButton() || NInput() || NImg() || NPath() || NIf():
       break;
   }
   return count;

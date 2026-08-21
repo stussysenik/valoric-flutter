@@ -84,11 +84,11 @@ class ViewStateMachine {
           }
         case NStack(kids: final kids) ||
               NEach(kids: final kids) ||
-              NGrid(kids: final kids):
+              NGrid(kids: final kids) || NIf(kids: final kids):
           for (final c in kids) {
             collect(c.k, c.id);
           }
-        case NText() || NButton() || NInput() || NImg() || NPath():
+        case NText() || NButton() || NInput() || NImg() || NPath() || NIf():
           break;
       }
     }
@@ -146,6 +146,7 @@ class ViewStateMachine {
         ASet(cell: final cell, to: final to) =>
           _screenAtCells.contains(cell) && to is VStr ? to.value : null,
         AToggle() || AIncr() || AAppend() || ADrop() || APatch() || AMove() => null,
+        ARetry(inner: final inner) => targetFor(inner),
       };
 
   /// The current state's outgoing transitions — the events available right now.

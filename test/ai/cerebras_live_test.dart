@@ -10,8 +10,6 @@
 // Each prompt is a deliberately different app idea so we exercise the composition
 // playbook (dashboard, form, list, commerce, multi-screen) — not just one shape.
 
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:valoric/src/ai/cerebras_generator.dart';
 import 'package:valoric/src/ai/generator.dart';

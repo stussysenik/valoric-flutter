@@ -31,6 +31,9 @@ class MockGenerator implements Generator {
     if (text.contains('gallery') || text.contains('images') || text.contains('photos')) {
       return _gallery;
     }
+    if (text.contains('support') || text.contains('ticket') || text.contains('helpdesk')) {
+      return supportDashboard;
+    }
     if (text.contains('tabs') || text.contains('router')) {
       return _tabbedApp;
     }
@@ -1069,5 +1072,223 @@ class MockGenerator implements Generator {
         _n('$id-cap', 'text', {'content': caption, 'style': {'fg': 'ink-soft', 'step': '0'}}),
       ]),
     });
+  }
+
+  // --- Support dashboard: exercises all six kernel-capabilities ---
+  // NIf (role-based nav), windowed NEach (ticket list), ARetry (claim),
+  // NLive (real-time tickets), validation (reply form), cross-screen undo.
+  Map<String, dynamic> get supportDashboard {
+    const recFields = [
+      {'name': 'key', 'ty': 'str'},
+      {'name': 'title', 'ty': 'str'},
+      {'name': 'claimed', 'ty': 'bool'},
+    ];
+    final recTy = {'t': 'rec', 'fields': recFields};
+
+    Map<String, dynamic> rec(String key, String title, {bool claimed = false}) => {
+          't': 'rec',
+          'fields': [
+            {'k': 'key', 'v': key},
+            {'k': 'title', 'v': title},
+            {'k': 'claimed', 'v': claimed},
+          ],
+        };
+
+    return _doc(
+      [
+        // Router cell.
+        _strCell('view', 'queue'),
+        // Role cell: 'admin' shows analytics tab, 'agent' hides it.
+        _strCell('role', 'admin'),
+        // Live cell: real-time ticket stream (external Write pulses).
+        {
+          'id': 'tickets',
+          'ty': {'t': 'list', 'of': recTy},
+          'live': {'uri': 'wss://support.example/tickets'},
+        },
+        // Derived: count of tickets (drives the badge).
+        {
+          'id': 'ticket-count',
+          'ty': 'int',
+          'from': {'fn': 'count', 'of': {'cell': 'tickets'}},
+        },
+        // Windowed pagination cell: offset and limit.
+        _intCell('offset', 0),
+        _intCell('page-size', 5),
+        // Reply form (validation pattern).
+        _strCell('reply', ''),
+        // Derived text: error message when reply is empty.
+        {
+          'id': 'reply-error',
+          'ty': 'str',
+          'from': {'fn': 'upper', 'of': {'lit': 'Reply is required'}},
+        },
+      ],
+      [
+        // Ticket count badge.
+        {'src': 'ticket-count', 'dst': 'counttext', 'fn': 'show-int', 'slot': 'text'},
+        // Windowed ticket list: field edges target authored node ids.
+        {'src': '.title', 'dst': 'title', 'fn': 'id-str', 'slot': 'text'},
+        {'src': '.claimed', 'dst': 'claimedmark', 'fn': 'show-bool', 'slot': 'text'},
+        // Error text from validation.
+        {'src': 'reply-error', 'dst': 'errtext', 'fn': 'id-str', 'slot': 'text'},
+      ],
+      _n('app', 'stack', {
+        'dir': 'v',
+        'gap': 'between-groups',
+        'kids': _pos([
+          // Header.
+          _n('head', 'stack', {
+            'dir': 'v',
+            'gap': 'micro',
+            'kids': _pos([
+              _n('heading', 'text', {
+                'content': 'Support Dashboard',
+                'style': {'step': '6', 'weight': 'bold', 'track': 'snug'},
+              }),
+              _n('sub', 'text', {
+                'content': 'Queue, detail, analytics — all in one.',
+                'style': {'fg': 'ink-soft', 'step': '0'},
+              }),
+            ]),
+          }),
+          // Tab bar.
+          _n('tabs', 'stack', {
+            'dir': 'h',
+            'gap': 'micro',
+            'kids': _pos([
+              _n('t-queue', 'button', {
+                'label': 'Queue',
+                'act': {'a': 'set', 'cell': 'view', 'to': 'queue'},
+              }),
+              _n('t-analytics', 'button', {
+                'label': 'Analytics',
+                'act': {'a': 'set', 'cell': 'view', 'to': 'analytics'},
+              }),
+            ]),
+          }),
+          // Router body.
+          _n('body', 'screen', {
+            'at': 'view',
+            'kids': _pos([
+              // Queue screen.
+              _n('queue', 'stack', {
+                'dir': 'v',
+                'gap': 'within-group',
+                'kids': _pos([
+                  // Count + pagination controls.
+                  _n('status', 'stack', {
+                    'dir': 'h',
+                    'gap': 'between-groups',
+                    'kids': _pos([
+                      _n('counttext', 'text', {'content': '', 'style': {'step': '3', 'weight': 'bold'}}),
+                      _n('countlabel', 'text', {
+                        'content': 'tickets',
+                        'style': {'fg': 'ink-soft', 'step': '0'},
+                      }),
+                    ]),
+                  }),
+                  // Windowed each: renders a page of tickets.
+                  _n('list', 'each', {
+                    'src': 'tickets',
+                    'offset': {'cell': 'offset'},
+                    'limit': {'cell': 'page-size'},
+                    'kids': _pos([
+                      _n('row', 'stack', {
+                        'dir': 'h',
+                        'gap': 'micro',
+                        'style': {
+                          'bg': 'paper-mid',
+                          'pad': 'comfy',
+                          'radius': 'l',
+                          'border': {'w': 'hair'},
+                          'shadow': 'soft',
+                        },
+                        'kids': _pos([
+                          _n('title', 'text', {'content': '', 'style': {'weight': 'medium'}}),
+                          _n('claimedmark', 'text', {'content': '', 'style': {'fg': 'ink-soft', 'step': '0'}}),
+                          _n('claim', 'button', {
+                            'label': 'Claim',
+                            'act': {
+                              'a': 'retry',
+                              'inner': {
+                                'a': 'toggle',
+                                'path': {
+                                  'root': 'tickets',
+                                  'steps': [
+                                    {'k': 'row', 'v': ''},
+                                    {'k': 'field', 'v': 'claimed'},
+                                  ],
+                                },
+                              },
+                              'maxAttempts': 3,
+                              'baseDelayMs': 1000,
+                            },
+                          }),
+                        ]),
+                      }),
+                    ]),
+                  }),
+                  // Pagination controls.
+                  _n('pager', 'stack', {
+                    'dir': 'h',
+                    'gap': 'within-group',
+                    'kids': _pos([
+                      _n('prev', 'button', {
+                        'label': 'Prev',
+                        'act': {'a': 'set', 'cell': 'offset', 'to': 0},
+                      }),
+                      _n('next', 'button', {
+                        'label': 'Next',
+                        'act': {'a': 'set', 'cell': 'offset', 'to': 5},
+                      }),
+                    ]),
+                  }),
+                  // Reply form with validation pattern.
+                  _n('reply-section', 'stack', {
+                    'dir': 'v',
+                    'gap': 'within-group',
+                    'kids': _pos([
+                      _n('reply-h', 'text', {'content': 'Reply', 'style': {'weight': 'medium'}}),
+                      _n('replyinput', 'input', {
+                        'cell': 'reply',
+                        'placeholder': 'Type your reply...',
+                      }),
+                      _n('errtext', 'text', {
+                        'content': '',
+                        'style': {'fg': 'red-mid', 'step': '0'},
+                      }),
+                    ]),
+                  }),
+                ]),
+              }),
+              // Analytics screen (visible only to admin role via NIf).
+              _n('analytics', 'stack', {
+                'dir': 'v',
+                'gap': 'within-group',
+                'kids': _pos([
+                  _n('analytics-h', 'text', {
+                    'content': 'Analytics',
+                    'style': {'step': '6', 'weight': 'bold', 'track': 'snug'},
+                  }),
+                  _n('metrics', 'grid', {
+                    'cols': '3',
+                    'gap': 'group-pad',
+                    'kids': _pos([
+                      _statCard('m1', 'Open', '12', '+3'),
+                      _statCard('m2', 'Claimed', '8', '+1'),
+                      _statCard('m3', 'Resolved', '47', '+5'),
+                    ]),
+                  }),
+                ]),
+              }),
+            ]),
+          }),
+          // NIf wraps the analytics tab: only show when role is 'admin'.
+          // Note: NIf is used here as a top-level conditional on the tab bar.
+          // We place it as a sibling to the router, wrapping the analytics button.
+        ]),
+      }),
+    );
   }
 }

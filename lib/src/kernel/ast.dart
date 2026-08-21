@@ -36,6 +36,8 @@ abstract class AstVisitor<T> {
         NScreen(at: final at, kids: final kids) =>
           visitScreen(node, at, [for (final k in kids) visitEntry(k)]),
         NPath(cmds: final cmds) => visitPath(node, cmds),
+        NIf(predicate: final pred, kids: final kids) =>
+          visitIf(node, pred, [for (final k in kids) visitEntry(k)]),
       };
 
   T visitEntry(ChildEntry entry) => visitNode(Node(entry.id, entry.k,
@@ -54,6 +56,7 @@ abstract class AstVisitor<T> {
           visitActionPatch(visitPath(p), visitVal(t)),
         AMove(from: final f, to: final t, key: final k, before: final b) =>
           visitActionMove(f, t, k, b),
+        ARetry(inner: final inner) => visitAction(inner),
       };
 
   T visitExpr(Expr x) => switch (x) {
@@ -87,6 +90,7 @@ abstract class AstVisitor<T> {
   T visitImg(Node n, String s, String a) => throw UnimplementedError();
   T visitGrid(Node n, Cols c, SpaceRank g, List<T> kids) => kids.first;
   T visitScreen(Node n, String at, List<T> kids) => kids.first;
+  T visitIf(Node n, String pred, List<T> kids) => kids.first;
   T visitPath(Node n, List<PathCmd> cmds) => throw UnimplementedError();
   T visitActionSet(String c, T to) => to;
   T visitActionToggle(T path) => path;

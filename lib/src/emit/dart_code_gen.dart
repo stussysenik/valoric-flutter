@@ -145,7 +145,7 @@ class DartCodeGenerator {
         case NStack(kids: final kids) ||
               NEach(kids: final kids) ||
               NGrid(kids: final kids) ||
-              NScreen(kids: final kids):
+              NScreen(kids: final kids) || NIf(kids: final kids):
           for (final c in kids) {
             collect(c.k, c.id);
           }
@@ -190,6 +190,9 @@ class DartCodeGenerator {
         _ln('final _item = ${_varName(from)}.firstWhere((e) => e["key"] == "$key");');
         _ln('${_varName(from)}.remove(_item);');
         _ln('${_varName(to)}.add(_item);');
+      case ARetry(:final inner):
+        // Retry is a no-op in the generated code — the evaluator handles it.
+        _emitActionBody(inner);
     }
   }
 
@@ -202,7 +205,7 @@ class DartCodeGenerator {
         case NStack(kids: final kids) ||
               NEach(kids: final kids) ||
               NGrid(kids: final kids) ||
-              NScreen(kids: final kids):
+              NScreen(kids: final kids) || NIf(kids: final kids):
           for (final c in kids) {
             walk(c.k);
           }
@@ -222,7 +225,7 @@ class DartCodeGenerator {
       case NStack(kids: final kids) ||
             NEach(kids: final kids) ||
             NGrid(kids: final kids) ||
-            NScreen(kids: final kids):
+            NScreen(kids: final kids) || NIf(kids: final kids):
         for (final c in kids) {
           _collectActionNodeIds(c.k, c.id);
         }
@@ -243,7 +246,19 @@ class DartCodeGenerator {
         NGrid(:final cols, :final kids) => _buildGrid(cols, kids),
         NScreen(:final at, :final kids) => _buildScreen(at, kids),
         NPath() => "const SizedBox(width: 100, height: 100, child: Icon(Icons.star))",
+        NIf(:final predicate, :final kids) => _buildIf(predicate, kids),
       };
+
+  String _buildIf(String pred, List<ChildEntry> kids) {
+    // Conditional rendering in the Dart export: an if node becomes a
+    // ternary that renders the kids or an empty SizedBox based on the cell.
+    final sorted = [...kids]..sort((a, b) => a.pos.compareTo(b.pos));
+    final children = sorted.map((c) => _buildNode(c.k)).join(', ');
+    final body = kids.isEmpty
+        ? 'const SizedBox.shrink()'
+        : 'Column(crossAxisAlignment: CrossAxisAlignment.start, children: [$children])';
+    return '(\$$pred ? $body : const SizedBox.shrink())';
+  }
 
   String _buildStack(Dir dir, List<ChildEntry> kids) {
     final sorted = [...kids]..sort((a, b) => a.pos.compareTo(b.pos));

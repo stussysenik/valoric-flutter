@@ -733,7 +733,7 @@ class _StoreEntryDetail extends StatelessWidget {
       switch (k) {
         case NText(content: final c):
           buf.writeln('$indent<p style="margin:4px 0;"><b>$c</b></p>');
-        case NStack(kids: final kids):
+        case NStack(kids: final kids) || NIf(kids: final kids):
           buf.writeln('$indent<div style="padding-left:${depth * 12}px;">');
           for (final kid in kids) {
             walk(kid.k, depth + 1);

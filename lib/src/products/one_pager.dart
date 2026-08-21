@@ -93,6 +93,9 @@ class OnePagerValidator {
       case NPath():
         violations.add(OnePagerViolation(
             'root', 'one-pager root must be a stack, found "path"'));
+      case NIf():
+        violations.add(OnePagerViolation(
+            'root', 'one-pager root must be a stack, found "if"'));
     }
 
     // 2. No NScreen anywhere.
@@ -147,7 +150,7 @@ class OnePagerValidator {
           violations.add(OnePagerViolation(
               path, 'section "${kid.id}" image has no alt text'));
         }
-      case NButton() || NInput() || NEach() || NPath() || NScreen():
+      case NButton() || NInput() || NEach() || NPath() || NScreen() || NIf():
         break;
     }
   }
@@ -168,11 +171,11 @@ class OnePagerValidator {
             path, 'one-pager cannot contain a screen (router) — use sections instead'));
       case NStack(kids: final kids) ||
             NEach(kids: final kids) ||
-            NGrid(kids: final kids):
+            NGrid(kids: final kids) || NIf(kids: final kids):
         for (final c in kids) {
           _checkNoScreen(c.k, '$path.kids[${c.id}]', violations);
         }
-      case NText() || NButton() || NInput() || NImg() || NPath():
+      case NText() || NButton() || NInput() || NImg() || NPath() || NIf():
         break;
     }
   }
@@ -193,12 +196,12 @@ class OnePagerValidator {
       case NStack(kids: final kids) ||
             NEach(kids: final kids) ||
             NGrid(kids: final kids) ||
-            NScreen(kids: final kids):
+            NScreen(kids: final kids) || NIf(kids: final kids):
         out.addAll(kids);
         for (final c in kids) {
           out.addAll(_allChildren(c.k));
         }
-      case NText() || NButton() || NInput() || NImg() || NPath():
+      case NText() || NButton() || NInput() || NImg() || NPath() || NIf():
         break;
     }
     return out;
