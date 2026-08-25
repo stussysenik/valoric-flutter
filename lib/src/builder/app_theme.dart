@@ -4,6 +4,108 @@
 
 import 'package:flutter/material.dart';
 
+import '../ir/ir.dart';
+import '../scale/style.dart';
+
+// ---------------------------------------------------------------------------
+// DesignSystem — the composition engine's rendering configuration.
+//
+// The IR carries *design intent* (this is a card, this is a heading, this is
+// a primary action). The DesignSystem decides *how* to render that intent
+// (this card has 8px radius, 1px border, shadow at 4dp). The kernel stays a
+// pure closed algebra; the emitter stays generic; design knowledge lives here.
+//
+// Scandinavian × Dieter Rams: as little design as possible, honest materials,
+// thorough down to the last detail, lagom ("just the right amount").
+// ---------------------------------------------------------------------------
+
+/// A complete design-language configuration the emitter reads from context.
+/// One DesignSystem = one aesthetic. Switching systems re-renders the same IR
+/// differently — the IR never changes, only the rendering config does.
+class DesignSystem {
+  final Paint background;
+  final Paint foreground;
+  final Paint accent;
+  final SpaceRank pagePadding;
+  final TypeStep bodySize;
+  final TypeStep headerSize;
+  final Radius cardRadius;
+  final Elev cardElevation;
+
+  const DesignSystem({
+    required this.background,
+    required this.foreground,
+    required this.accent,
+    required this.pagePadding,
+    required this.bodySize,
+    required this.headerSize,
+    required this.cardRadius,
+    required this.cardElevation,
+  });
+
+  /// The default: Scandinavian minimalism. White backgrounds, ink-black text,
+  /// one blue accent, generous whitespace. Function dictates form.
+  static const scandinavian = DesignSystem(
+    background: PPaper(PaperTone.paperSoft),
+    foreground: PInk(InkTone.inkMid),
+    accent: PBlue(BlueTone.blueDeep),
+    pagePadding: SpaceRank.page,
+    bodySize: TypeStep.Ts1,
+    headerSize: TypeStep.Ts5,
+    cardRadius: Radius.RaM,
+    cardElevation: Elev.ElSoft,
+  );
+
+  /// Dark mode variant — dark surfaces, light text, same blue accent.
+  /// Same IR, different config: the emitter re-renders everything.
+  static const darkMode = DesignSystem(
+    background: PInk(InkTone.inkHeavy),
+    foreground: PPaper(PaperTone.paperSoft),
+    accent: PBlue(BlueTone.blueDeep),
+    pagePadding: SpaceRank.page,
+    bodySize: TypeStep.Ts1,
+    headerSize: TypeStep.Ts5,
+    cardRadius: Radius.RaM,
+    cardElevation: Elev.ElMid,
+  );
+
+  /// Warm editorial variant — warm paper background, ink text, amber accent.
+  /// Proves the architecture: same IR, warm aesthetic.
+  static const warmEditorial = DesignSystem(
+    background: PAmber(AmberTone.amberSoft),
+    foreground: PInk(InkTone.inkBold),
+    accent: PAmber(AmberTone.amberDeep),
+    pagePadding: SpaceRank.page,
+    bodySize: TypeStep.Ts1,
+    headerSize: TypeStep.Ts5,
+    cardRadius: Radius.RaL,
+    cardElevation: Elev.ElSoft,
+  );
+}
+
+/// Provides the active [DesignSystem] down the emit walk. The emitter reads it
+/// for all spacing, typography, and color decisions. Without it (isolated
+/// widget tests), [of] returns null and the emitter falls back to
+/// [DesignSystem.scandinavian] — the default aesthetic.
+class EmitterDesignScope extends InheritedWidget {
+  final DesignSystem designSystem;
+
+  const EmitterDesignScope({
+    super.key,
+    required this.designSystem,
+    required super.child,
+  });
+
+  static DesignSystem of(BuildContext context) {
+    return context.dependOnInheritedWidgetOfExactType<EmitterDesignScope>()?.designSystem ??
+        DesignSystem.scandinavian;
+  }
+
+  @override
+  bool updateShouldNotify(EmitterDesignScope oldWidget) =>
+      designSystem != oldWidget.designSystem;
+}
+
 class BuilderTheme {
   BuilderTheme._();
 

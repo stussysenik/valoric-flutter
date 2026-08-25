@@ -156,11 +156,23 @@ $css
 </style>
 </head>
 <body>
+<div id="variant-bar">
+<button data-variant="" class="active">Scandinavian</button>
+<button data-variant="dark">Dark</button>
+<button data-variant="warm">Warm</button>
+</div>
 <div id="valoric-app">
 $body
 </div>
 <script>
 (function(){
+var bv=document.getElementById('variant-bar');
+bv.addEventListener('click',function(e){
+var t=e.target;if(!t.dataset.variant)return;
+document.body.className=t.dataset.variant;
+bv.querySelectorAll('button').forEach(function(b){b.classList.remove('active')});
+t.classList.add('active');
+});
 $js
 })();
 </script>
@@ -176,7 +188,8 @@ $js
     final buf = StringBuffer();
     // Reset
     buf.writeln('*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}');
-    // Design tokens
+    // Design tokens — Scandinavian default. Dark and warm variants override
+    // via body class (see _variantCss).
     buf.writeln(':root{');
     buf.writeln('  --ink-subtle:#575766;--ink-soft:#8E8E99;--ink-mid:#111118;--ink-bold:#000000;--ink-heavy:#17171C;');
     buf.writeln('  --paper-soft:#FFFFFF;--paper-mid:#F7F7F8;--paper-deep:#E5E5E8;');
@@ -195,9 +208,26 @@ $js
     buf.writeln('  --shadow-sm:0 1px 2px rgba(0,0,0,0.05);--shadow-md:0 4px 6px rgba(0,0,0,0.07);--shadow-lg:0 10px 15px rgba(0,0,0,0.1);--shadow-xl:0 20px 25px rgba(0,0,0,0.15);');
     buf.writeln('  --transition-fast:150ms ease;--transition-base:250ms ease;--transition-slow:350ms ease;');
     buf.writeln('}');
+    // Dark variant
+    buf.writeln('body.dark{--ink-subtle:#63636E;--ink-soft:#9A9AA6;--ink-mid:#EDEDF0;--ink-bold:#FFFFFF;--ink-heavy:#EDEDF0;');
+    buf.writeln('  --paper-soft:#0E0E10;--paper-mid:#17171C;--paper-deep:#2C2C35;');
+    buf.writeln('  --blue-soft:#1E1B4B;--blue-mid:#6366F1;--blue-deep:#5C7CFF;}');
+    // Warm variant
+    buf.writeln('body.warm{--ink-subtle:#78716C;--ink-soft:#A8A29E;--ink-mid:#292524;--ink-bold:#1C1917;--ink-heavy:#1C1917;');
+    buf.writeln('  --paper-soft:#FFFBEB;--paper-mid:#FEF3C7;--paper-deep:#FDE68A;');
+    buf.writeln('  --blue-soft:#FEF3C7;--blue-mid:#FBBF24;--blue-deep:#D97706;}');
+    buf.writeln('body.dark .card,body.dark .input{background:var(--paper-mid)}');
+    buf.writeln('body.warm .card,body.warm .input{background:var(--paper-mid)}');
     // Base
-    buf.writeln('body{font-family:var(--font-sans);line-height:var(--leading-normal);color:var(--ink-heavy);background:var(--paper-soft);-webkit-font-smoothing:antialiased}');
+    buf.writeln('body{font-family:var(--font-sans);line-height:var(--leading-normal);color:var(--ink-heavy);background:var(--paper-soft);-webkit-font-smoothing:antialiased;transition:background var(--transition-base),color var(--transition-base)}');
     buf.writeln('#valoric-app{max-width:1200px;margin:0 auto;padding:0 var(--space-md,16px)}');
+    // Variant switcher bar
+    buf.writeln('#variant-bar{display:flex;gap:8px;padding:16px;justify-content:flex-end;max-width:1200px;margin:0 auto}');
+    buf.writeln('#variant-bar button{padding:6px 16px;border-radius:var(--radius-full);border:1px solid var(--paper-deep);background:var(--paper-soft);color:var(--ink-mid);font-size:13px;font-weight:var(--font-medium);cursor:pointer;transition:all var(--transition-fast)}');
+    buf.writeln('#variant-bar button:hover{border-color:var(--blue-mid);color:var(--blue-deep)}');
+    buf.writeln('#variant-bar button.active{background:var(--blue-deep);color:#FFFFFF;border-color:var(--blue-deep)}');
+    buf.writeln('body.dark #variant-bar button{color:var(--ink-mid)}');
+    buf.writeln('body.warm #variant-bar button{color:var(--ink-mid)}');
     // Typography
     buf.writeln('h1,h2,h3,h4,h5,h6{line-height:var(--leading-tight);font-weight:var(--font-bold);margin-bottom:var(--space-md,16px)}');
     buf.writeln('h1{font-size:var(--text-4xl)}h2{font-size:var(--text-3xl)}h3{font-size:var(--text-2xl)}h4{font-size:var(--text-xl)}h5{font-size:var(--text-lg)}h6{font-size:var(--text-base)}');

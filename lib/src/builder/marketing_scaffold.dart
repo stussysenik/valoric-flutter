@@ -1045,7 +1045,8 @@ class _ShowcaseDialogState extends State<_ShowcaseDialog> {
     }
 
     try {
-      final parsed = parseApp(template.irJson);
+      final App? built = template.appBuilder?.call();
+      final parsed = built != null ? PApp(built) : parseApp(template.irJson);
       switch (parsed) {
         case PApp(app: final app):
           final rt = Eval.init(app);

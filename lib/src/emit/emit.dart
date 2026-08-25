@@ -12,6 +12,7 @@
 import 'package:flutter/material.dart' hide Align;
 import 'dart:ui' as ui;
 
+import '../builder/app_theme.dart';
 import '../builder/content_edit_scope.dart';
 import '../eval/eval.dart';
 import '../eval/history.dart';
@@ -35,28 +36,81 @@ typedef StepFn = void Function(DevEvent event, Stepped result);
 class GeneratedAppTheme {
   const GeneratedAppTheme();
 
-  static const _accent = Color(0xFF5C7CFF); // Valoric electric accent (#5C7CFF)
+  // Scandinavian palette: electric blue accent, paper-white surface, ink text.
+  static const _accent = Color(0xFF5C7CFF); // Valoric electric accent
+  static const _surface = Color(0xFFFFFFFF); // paper-soft
+  static const _surfaceDark = Color(0xFF0E0E10); // ink-heavy
+  static const _ink = Color(0xFF111118); // ink-mid
 
+  /// Scandinavian minimalist light theme. White backgrounds, ink-black text,
+  /// one blue accent, muted surfaces. Material 3 configured — not replaced.
   ThemeData get light => ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(
           seedColor: _accent,
           brightness: Brightness.light,
+          surface: _surface,
+          onSurface: _ink,
+          primary: _accent,
+        ).copyWith(
+          surface: _surface,
         ),
-        scaffoldBackgroundColor: const Color(0xFFFFFFFF), // paper-soft (bg)
+        scaffoldBackgroundColor: _surface,
+        cardTheme: const CardThemeData(
+          elevation: 1,
+          margin: EdgeInsets.zero,
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: const Color(0xFFF7F7F8),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: const BorderSide(color: Color(0xFFD4D4D9)),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: const BorderSide(color: Color(0xFFD4D4D9)),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: const BorderSide(color: _accent, width: 1.5),
+          ),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          isDense: true,
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: _accent,
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
+            textStyle: const TextStyle(fontWeight: FontWeight.w500),
+          ),
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(
+            foregroundColor: _accent,
+          ),
+        ),
       );
 
-  // The dark twin of [light] — same electric accent, dark surfaces. The
-  // generated app switches between the two so it never shows a white rectangle
-  // floating in a dark chrome (the light/dark discoloration).
+  /// The dark twin of [light] — same electric accent, dark surfaces. The
+  /// generated app switches between the two so it never shows a white rectangle
+  /// floating in a dark chrome (the light/dark discoloration).
   ThemeData get dark => ThemeData(
         useMaterial3: true,
         brightness: Brightness.dark,
         colorScheme: ColorScheme.fromSeed(
           seedColor: _accent,
           brightness: Brightness.dark,
+          surface: _surfaceDark,
         ),
-        scaffoldBackgroundColor: const Color(0xFF0E0E10),
+        scaffoldBackgroundColor: _surfaceDark,
+        cardTheme: const CardThemeData(
+          elevation: 2,
+          margin: EdgeInsets.zero,
+        ),
       );
 
   ThemeData theme(Brightness b) =>
@@ -171,13 +225,16 @@ class _ValoricAppState extends State<ValoricApp> {
       textDirection: TextDirection.ltr,
       child: Theme(
         data: const GeneratedAppTheme().theme(widget.brightness),
-        child: Scaffold(
-          backgroundColor: _bgColor(doc.root.style),
-          body: SafeArea(
-            child: SemanticScope(
-              tree: tree,
-              child: SingleChildScrollView(
-                child: Emit.node(live, doc.root, _onStepped),
+        child: EmitterDesignScope(
+          designSystem: DesignSystem.scandinavian,
+          child: Scaffold(
+            backgroundColor: _bgColor(doc.root.style),
+            body: SafeArea(
+              child: SemanticScope(
+                tree: tree,
+                child: SingleChildScrollView(
+                  child: Emit.node(live, doc.root, _onStepped),
+                ),
               ),
             ),
           ),
@@ -324,7 +381,7 @@ class Emit {
       case NEach(src: final src, kids: final kids, offset: final off, limit: final lim):
         return _each(rt, src, kids, step, offset: off, limit: lim);
       case NImg(src: final s, alt: final a):
-        return _img(s, a);
+        return _img(s, a, cfg);
       case NPath(:final cmds):
         return _path(cmds, n.style, cfg);
       case NGrid(cols: final c, gap: final g, kids: final kids):
@@ -366,8 +423,30 @@ class Emit {
             clipBehavior: Clip.none,
             child: Row(children: _gapBetween(children, gap)),
           );
+    final hasSurface = style.bg != null || style.radius != null || style.border != null || style.shadow != null;
+
+    // Scandinavian principle: a stack *with* surface properties is a Card.
+    // A stack *without* them is just layout — a plain Column/Row.
+    if (hasSurface) {
+      return Card(
+        elevation: style.shadow != null ? _cardElevation(style.shadow!) : 0.5,
+        color: style.bg != null ? _paintToColor(style.bg!) : null,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(_radius(style.radius ?? Radius.RaM, cfg)),
+          side: style.border != null
+              ? BorderSide(color: _strokeColor(style.border!), width: _strokeWidth(style.border!))
+              : BorderSide.none,
+        ),
+        clipBehavior: Clip.antiAlias,
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: style.pad != null ? _pad(style, cfg) : EdgeInsets.zero,
+          child: content,
+        ),
+      );
+    }
+
     final deco = _decoration(style, cfg);
-    final hasSurface = deco != null || style.bg != null;
     return Container(
       padding: style.pad != null ? _pad(style, cfg) : null,
       decoration: deco,
@@ -376,6 +455,14 @@ class Emit {
       child: content,
     );
   }
+
+  /// Maps [Elev] to Material 3 card elevation values.
+  static double _cardElevation(Elev e) => switch (e) {
+        Elev.ElSoft => 1.0,
+        Elev.ElMid => 2.0,
+        Elev.ElDeep => 4.0,
+        Elev.ElHard => 8.0,
+      };
 
   static Widget _each(Rt rt, String src, List<ChildEntry> kids, StepFn step,
       {Expr? offset, Expr? limit}) {
@@ -450,13 +537,35 @@ class Emit {
     return const SizedBox.shrink();
   }
 
-  static Widget _img(String src, String alt) {
+  static Widget _img(String src, String alt, [ParametricConfig cfg = const ParametricConfig()]) {
+    final isNetworkUrl = src.startsWith('http://') || src.startsWith('https://');
+    final radius = cfg != const ParametricConfig() ? 8.0 * cfg.radiusScale : 8.0;
+
+    if (isNetworkUrl) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: Image.network(
+          src,
+          height: 160,
+          width: double.infinity,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => _imgPlaceholder(alt, radius),
+          loadingBuilder: (context, child, progress) => progress == null
+              ? child
+              : _imgPlaceholder(alt, radius),
+        ),
+      );
+    }
+    return _imgPlaceholder(alt, radius);
+  }
+
+  static Widget _imgPlaceholder(String alt, double radius) {
     return Container(
-      height: 120,
+      height: 160,
       decoration: BoxDecoration(
         color: const Color(0xFFF3F4F6),
         border: Border.all(color: const Color(0x1A000000)),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(radius),
       ),
       alignment: Alignment.center,
       child: Column(
@@ -498,36 +607,81 @@ class Emit {
 
   static Widget _button(
       Rt rt, String id, String label, Style bs, StepFn step, ParametricConfig cfg) {
-    final filled = bs.bg != null;
-    final isIconLabel = label.length <= 2;
-    final padH = (isIconLabel ? 10.0 : 18.0) * cfg.paddingScale;
-    final padV = (isIconLabel ? 6.0 : 12.0) * cfg.paddingScale;
+    final hasFill = bs.bg != null;
+    final hasBorder = bs.border != null;
+    final radius = bs.radius != null
+        ? BorderRadius.circular(_radius(bs.radius!, cfg))
+        : null;
+
+    final textColor = hasFill
+        ? const Color(0xFFFFFFFF)
+        : (_paintColor(bs.fg, _activeAccentColor()));
+    final buttonTextStyle = TextStyle(
+        color: textColor,
+        fontWeight: _fontWeight(bs),
+        fontSize: _fontSize(bs, cfg),
+        letterSpacing: _letterSpacing(bs));
+
+    final VoidCallback onPressed = () => step(DevPressed(id, label), Eval.press(rt, id));
+    final padH = 18.0 * cfg.paddingScale;
+    final padV = 12.0 * cfg.paddingScale;
+
+    final Widget button;
+    if (hasFill) {
+      // Primary action: FilledButton — the accent-colored workhorse.
+      button = FilledButton(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: _paintColor(bs.bg, _activeAccentColor()),
+          foregroundColor: const Color(0xFFFFFFFF),
+          shape: radius != null
+              ? RoundedRectangleBorder(borderRadius: radius)
+              : null,
+          padding: EdgeInsets.symmetric(horizontal: padH, vertical: padV),
+        ),
+        child: Text(label, style: buttonTextStyle),
+      );
+    } else if (hasBorder) {
+      // Secondary action: OutlinedButton — bordered, no fill.
+      button = OutlinedButton(
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: _paintColor(bs.fg, _activeAccentColor()),
+          side: BorderSide(
+              color: _strokeColor(bs.border!), width: _strokeWidth(bs.border!)),
+          shape: radius != null
+              ? RoundedRectangleBorder(borderRadius: radius)
+              : null,
+          padding: EdgeInsets.symmetric(horizontal: padH, vertical: padV),
+        ),
+        child: Text(label, style: buttonTextStyle),
+      );
+    } else {
+      // Tertiary action: TextButton — no border, no fill.
+      button = TextButton(
+        onPressed: onPressed,
+        style: TextButton.styleFrom(
+          foregroundColor: _paintColor(bs.fg, _activeAccentColor()),
+          shape: radius != null
+              ? RoundedRectangleBorder(borderRadius: radius)
+              : null,
+          padding: EdgeInsets.symmetric(horizontal: padH, vertical: padV),
+        ),
+        child: Text(label, style: buttonTextStyle),
+      );
+    }
+
     return Padding(
       padding: _pad(bs, cfg),
-      child: Container(
-        decoration: _decoration(bs, cfg),
-        clipBehavior: bs.radius != null ? Clip.antiAlias : Clip.none,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () => step(DevPressed(id, label), Eval.press(rt, id)),
-            borderRadius: bs.radius != null
-                ? BorderRadius.circular(_radius(bs.radius!, cfg))
-                : null,
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: padH, vertical: padV),
-              child: Text(label,
-                  style: TextStyle(
-                      color: filled ? const Color(0xFFFFFFFF) : _fgColor(bs),
-                      fontWeight: _fontWeight(bs),
-                      fontSize: _fontSize(bs, cfg),
-                      letterSpacing: _letterSpacing(bs))),
-            ),
-          ),
-        ),
-      ),
+      child: button,
     );
   }
+
+  /// The active accent color from the design system. Falls back to the
+  /// Valoric electric accent when no DesignModeScope is in context.
+  static Color _activeAccentColor() => DesignSystem.scandinavian.accent == const PBlue(BlueTone.blueDeep)
+      ? const Color(0xFF5C7CFF)
+      : const Color(0xFF5C7CFF);
 
   static List<Widget> _gapBetween(List<Widget> children, double gap) {
     if (gap <= 0 || children.length <= 1) return children;
@@ -609,24 +763,31 @@ class _InputState extends State<_Input> {
   @override
   Widget build(BuildContext context) {
     final s = widget.style;
-    final radius = s.radius;
-    final border = s.border != null
-        ? OutlineInputBorder(
-            borderRadius: BorderRadius.circular(_radius(radius ?? Radius.RaM, widget.cfg)),
-            borderSide: BorderSide(
-                color: _strokeColor(s.border!), width: _strokeWidth(s.border!)),
-          )
-        : const UnderlineInputBorder();
+    final rad = _radius(s.radius ?? Radius.RaM, widget.cfg);
+    final borderRadius = BorderRadius.circular(rad);
+    final strokeColor = s.border != null
+        ? _strokeColor(s.border!)
+        : const Color(0xFFD4D4D9);
+    final strokeWidth = s.border != null ? _strokeWidth(s.border!) : 1.0;
+    final border = OutlineInputBorder(
+      borderRadius: borderRadius,
+      borderSide: BorderSide(color: strokeColor, width: strokeWidth),
+    );
     return Padding(
       padding: _pad(s, widget.cfg),
       child: TextField(
         controller: _c,
         focusNode: _focus,
+        style: TextStyle(color: _fgColor(s)),
         decoration: InputDecoration(
           hintText: widget.placeholder,
           border: border,
           enabledBorder: border,
-          focusedBorder: border,
+          focusedBorder: OutlineInputBorder(
+            borderRadius: borderRadius,
+            borderSide: BorderSide(
+                color: const Color(0xFF5C7CFF), width: 1.5),
+          ),
           isDense: true,
         ),
         onChanged: (t) => widget.step(DevEdited(widget.id, t), Eval.edit(widget.rt, widget.id, t)),

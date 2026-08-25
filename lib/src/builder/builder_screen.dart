@@ -756,8 +756,8 @@ class _BuilderScreenState extends State<BuilderScreen> {
     );
   }
 
-  void _loadTemplate(String name, String irJson) {
-    final parsed = parseApp(irJson);
+  void _loadTemplate(String name, String irJson, [App? app]) {
+    final parsed = app != null ? PApp(app) : parseApp(irJson);
     switch (parsed) {
       case PApp(app: final app):
         final initialRt = Eval.init(app);

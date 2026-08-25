@@ -1,5 +1,112 @@
 import 'package:flutter/material.dart';
 
+import '../ir/ir.dart';
+import '../scale/style.dart';
+
+// ---------------------------------------------------------------------------
+// Editorial template builders — build IR programmatically using the Dart API.
+// These produce the same IR as the hand-crafted JSON templates, but correct by
+// construction (the Dart API guarantees the wire format is valid).
+// ---------------------------------------------------------------------------
+
+/// Build the reading-list template IR.
+App _buildReadingList() {
+  const bookFields = [
+    Field('key', TStr()),
+    Field('title', TStr()),
+    Field('author', TStr()),
+    Field('tag', TStr()),
+    Field('cover', TStr()),
+  ];
+  const bookRec = TRec([
+    Field('key', TStr()),
+    Field('title', TStr()),
+    Field('author', TStr()),
+    Field('tag', TStr()),
+    Field('cover', TStr()),
+  ]);
+
+  const books = [
+    {'key': 'b1', 'title': 'Design as Art', 'author': 'Bruno Munari', 'tag': 'Design', 'cover': 'https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=400'},
+    {'key': 'b2', 'title': 'The Design of Everyday Things', 'author': 'Don Norman', 'tag': 'UX', 'cover': 'https://images.unsplash.com/photo-1589829085413-56de8ae18c73?w=400'},
+    {'key': 'b3', 'title': 'Grid Systems', 'author': 'Josef Muller-Brockmann', 'tag': 'Layout', 'cover': 'https://images.unsplash.com/photo-1543002588-bfa74002ed7e?w=400'},
+    {'key': 'b4', 'title': 'Thinking with Type', 'author': 'Ellen Lupton', 'tag': 'Typography', 'cover': 'https://images.unsplash.com/photo-1524578271613-d550eacf6090?w=400'},
+    {'key': 'b5', 'title': 'Sprint', 'author': 'Jake Knapp', 'tag': 'Process', 'cover': 'https://images.unsplash.com/photo-1532012197267-da84d127e765?w=400'},
+    {'key': 'b6', 'title': 'Atomic Design', 'author': 'Brad Frost', 'tag': 'Systems', 'cover': 'https://images.unsplash.com/photo-1512820790803-83ca734da794?w=400'},
+  ];
+
+  ChildEntry _bookCard(Map<String, String> b, String pos) {
+    final key = b['key']!;
+    return ChildEntry('card-$key', pos, NStack(Dir.dv, SpaceRank.within, [
+      ChildEntry('img-$key', '0', NImg(b['cover']!, '${b['title']} cover')),
+      ChildEntry('title-$key', '1', NText(b['title']!), style: const Style(weight: Weight.WtBold, step: TypeStep.Ts1), role: Role.rSub),
+      ChildEntry('author-$key', '2', NText(b['author']!), style: const Style(fg: PInk(InkTone.inkSoft), step: TypeStep.TsM1)),
+      ChildEntry('tag-$key', '3', NText(b['tag']!), style: const Style(fg: PBlue(BlueTone.blueDeep), step: TypeStep.TsM1, weight: Weight.WtMedium)),
+    ]), style: const Style(bg: PPaper(PaperTone.paperSoft), radius: Radius.RaM, border: Stroke.SkThin, shadow: Elev.ElSoft, pad: Measure.MsSnug));
+  }
+
+  return App(0, [
+    const Cell('view', TStr(), init: VStr('list')),
+    Cell('books', const TList(bookRec), init: VList(bookRec, [
+      for (final b in books)
+        VRec({for (final e in b.entries) e.key: VStr(e.value)}),
+    ])),
+  ], [], Node('app', NStack(Dir.dv, SpaceRank.between, [
+    ChildEntry('header', '0', NStack(Dir.dv, SpaceRank.within, [
+      const ChildEntry('title', '0', NText('Reading List'), style: Style(step: TypeStep.Ts5, weight: Weight.WtBold), role: Role.rHead),
+      const ChildEntry('subtitle', '1', NText('Books that shaped how I think about design.'), style: Style(fg: PInk(InkTone.inkSoft), step: TypeStep.Ts0), role: Role.rSub),
+    ])),
+    ChildEntry('grid', '1', NGrid(Cols.c3, SpaceRank.between, [
+      for (var i = 0; i < books.length; i++)
+        _bookCard(books[i], '$i'),
+    ])),
+  ])));
+}
+
+/// Build the product-catalog template IR.
+App _buildProductCatalog() {
+  return App(0, [
+    const Cell('view', TStr(), init: VStr('catalog')),
+  ], [], Node('app', NStack(Dir.dv, SpaceRank.between, [
+    // Hero section
+    ChildEntry('hero', '0', NStack(Dir.dv, SpaceRank.groupPad, [
+      const ChildEntry('hero-title', '0', NText('Modern essentials for everyday living.'), style: Style(fg: PPaper(PaperTone.paperSoft), step: TypeStep.Ts5, weight: Weight.WtBold), role: Role.rHead),
+      const ChildEntry('hero-sub', '1', NText('Curated objects made with care.'), style: Style(fg: PInk(InkTone.inkSoft), step: TypeStep.Ts0)),
+      ChildEntry('hero-cta', '2', const NButton('Shop Collection', ASet('view', VStr('catalog'))), style: const Style(bg: PBlue(BlueTone.blueDeep), radius: Radius.RaM, fg: PPaper(PaperTone.paperSoft))),
+    ]), style: const Style(bg: PInk(InkTone.inkHeavy), radius: Radius.RaM, pad: Measure.MsOpen)),
+    // Category bar
+    ChildEntry('cats', '1', NStack(Dir.dh, SpaceRank.within, [
+      ChildEntry('c-all', '0', const NButton('All', ASet('view', VStr('catalog'))), style: const Style(bg: PBlue(BlueTone.blueDeep), fg: PPaper(PaperTone.paperSoft), radius: Radius.RaFull)),
+      ChildEntry('c-furn', '1', const NButton('Furniture', ASet('view', VStr('catalog'))), style: const Style(border: Stroke.SkThin, radius: Radius.RaFull)),
+      ChildEntry('c-text', '2', const NButton('Textiles', ASet('view', VStr('catalog'))), style: const Style(border: Stroke.SkThin, radius: Radius.RaFull)),
+      ChildEntry('c-decor', '3', const NButton('Decor', ASet('view', VStr('catalog'))), style: const Style(border: Stroke.SkThin, radius: Radius.RaFull)),
+      ChildEntry('c-light', '4', const NButton('Lighting', ASet('view', VStr('catalog'))), style: const Style(border: Stroke.SkThin, radius: Radius.RaFull)),
+    ])),
+    // Product grid
+    ChildEntry('grid', '2', NGrid(Cols.c3, SpaceRank.between, [
+      _productCard('Oak Side Table', '\$189', '4.8', 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=400', '0'),
+      _productCard('Linen Throw', '\$64', '4.6', 'https://images.unsplash.com/photo-1584100936595-c0654b55a2e2?w=400', '1'),
+      _productCard('Ceramic Vase', '\$42', '4.9', 'https://images.unsplash.com/photo-1578500494198-246f612d3b3d?w=400', '2'),
+      _productCard('Wool Rug', '\$245', '4.7', 'https://images.unsplash.com/photo-1600166898405-da9535204843?w=400', '3'),
+      _productCard('Pendant Lamp', '\$128', '4.5', 'https://images.unsplash.com/photo-1524484485831-a92ffc0de03f?w=400', '4'),
+      _productCard('Teak Chair', '\$320', '4.8', 'https://images.unsplash.com/photo-1506439773649-6e0eb8cfb237?w=400', '5'),
+      _productCard('Cotton Cushion', '\$38', '4.4', 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=400', '6'),
+      _productCard('Brass Shelf', '\$156', '4.6', 'https://images.unsplash.com/photo-1594620302200-9a762244a156?w=400', '7'),
+    ])),
+  ])));
+}
+
+ChildEntry _productCard(String name, String price, String rating, String imageUrl, String pos) {
+  return ChildEntry('card-$pos', pos, NStack(Dir.dv, SpaceRank.within, [
+    ChildEntry('img-$pos', '0', NImg(imageUrl, name)),
+    ChildEntry('name-$pos', '1', NText(name), style: const Style(weight: Weight.WtBold, step: TypeStep.Ts1), role: Role.rSub),
+    ChildEntry('meta-$pos', '2', NStack(Dir.dh, SpaceRank.between, [
+      ChildEntry('price-$pos', '0', NText(price), style: const Style(weight: Weight.WtBold)),
+      ChildEntry('rating-$pos', '1', NText('★ $rating'), style: const Style(fg: PInk(InkTone.inkSoft), step: TypeStep.TsM1)),
+    ])),
+  ]), style: const Style(bg: PPaper(PaperTone.paperSoft), radius: Radius.RaM, border: Stroke.SkThin, shadow: Elev.ElSoft, pad: Measure.MsSnug));
+}
+
 // Template gallery — pre-built apps users can start from.
 //
 // Each template is a natural-language prompt + the IR JSON it resolves to.
@@ -36,6 +143,9 @@ class AppTemplate {
   final TemplateCategory category;
   final String prompt;
   final String irJson;
+  // When supplied, builds the IR programmatically instead of parsing JSON.
+  // This avoids the verbose wire format and keeps the IR correct by construction.
+  final App Function()? appBuilder;
 
   const AppTemplate({
     required this.id,
@@ -45,6 +155,7 @@ class AppTemplate {
     required this.category,
     required this.prompt,
     required this.irJson,
+    this.appBuilder,
   });
 }
 
@@ -429,5 +540,36 @@ const List<AppTemplate> templateGallery = [
     ]
   }
 }''',
+  ),
+  // ---------------------------------------------------------------------------
+  // Editorial templates — hand-crafted IR with real content and real styling.
+  // These prove the emitter works and teach what good IR looks like.
+  // ---------------------------------------------------------------------------
+  AppTemplate(
+    id: 'reading-list',
+    name: 'Reading List',
+    description: 'Editorial book grid with cover, title, author, and tag.',
+    icon: 'menu_book_outlined',
+    category: TemplateCategory.lifestyle,
+    prompt:
+        'An editorial reading list with a header (title + subtitle), a responsive '
+        'grid of book cards (cover image, title, author, tag), with real books. '
+        'Scandinavian minimalist design: generous whitespace, one accent color, '
+        'clear type hierarchy.',
+    irJson: '',
+    appBuilder: _buildReadingList,
+  ),
+  AppTemplate(
+    id: 'product-catalog',
+    name: 'Product Catalog',
+    description: 'Hero section, category bar, and responsive product grid.',
+    icon: 'shopping_bag_outlined',
+    category: TemplateCategory.commerce,
+    prompt:
+        'An editorial product catalog with a hero section (headline + CTA), a '
+        'category bar, and a responsive product grid (image, name, price, rating). '
+        'Real products, Scandinavian minimalist design.',
+    irJson: '',
+    appBuilder: _buildProductCatalog,
   ),
 ];

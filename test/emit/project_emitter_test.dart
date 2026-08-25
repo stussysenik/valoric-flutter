@@ -134,11 +134,12 @@ void main() {
       expect(modelFiles, isNotEmpty);
     });
 
-    test('main.dart imports ProviderScope', () {
+    test('main.dart is self-contained', () {
       final files = ProjectEmitter(_emptyApp()).emit();
       final main = files['lib/main.dart']!;
-      expect(main, contains('ProviderScope'));
-      expect(main, contains('flutter_riverpod'));
+      expect(main, contains('GeneratedApp'));
+      expect(main, contains('runApp'));
+      expect(main, contains('package:flutter/material.dart'));
     });
 
     test('returns a map of path → contents', () {

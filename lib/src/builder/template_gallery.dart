@@ -12,7 +12,7 @@ import 'app_theme.dart';
 import 'templates.dart';
 
 class TemplateGallery extends StatelessWidget {
-  final void Function(String name, String irJson) onSelect;
+  final void Function(String name, String irJson, App? app) onSelect;
 
   const TemplateGallery({super.key, required this.onSelect});
 
@@ -69,7 +69,7 @@ class TemplateGallery extends StatelessWidget {
                         template: t,
                         onSelect: () {
                           Navigator.pop(context);
-                          onSelect(t.name, t.irJson);
+                          onSelect(t.name, t.irJson, t.appBuilder?.call());
                         },
                       ),
                   ],

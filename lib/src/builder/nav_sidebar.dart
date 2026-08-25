@@ -18,6 +18,7 @@ import 'ide/file_tree.dart';
 /// Identifiers for the app-level navigation destinations. The parent maps
 /// these to actual routes/screens.
 enum NavDestination {
+  showcase,
   marketing,
   home,
   projects,
@@ -92,6 +93,14 @@ class NavSidebar extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(8, 10, 8, 4),
             child: Column(
               children: [
+                _NavItem(
+                  icon: Icons.palette_outlined,
+                  label: 'Showcase',
+                  dest: NavDestination.showcase,
+                  active: activeDestination == NavDestination.showcase,
+                  onTap: () => onNavigate(NavDestination.showcase),
+                  badge: '●',
+                ),
                 _NavItem(
                   icon: Icons.info_outline,
                   label: 'Home',

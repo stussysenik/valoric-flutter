@@ -26,8 +26,11 @@
 // Output is a Map<String, String> (relative path → file contents). The builder
 // zips this and offers it as a download.
 
+import 'package:flutter/material.dart' hide Align;
+
 import '../ai/composition_rules.dart';
 import '../ir/ir.dart';
+import '../scale/style.dart';
 
 /// A file in the generated project: a relative path and its contents.
 class ProjectFile {
@@ -122,26 +125,135 @@ class ProjectEmitter {
   // --- main.dart -------------------------------------------------------------
 
   void _emitMain(Architecture? arch) {
-    final usesBloc = arch?.primary == 'bloc';
     final buf = StringBuffer();
     buf.writeln("import 'package:flutter/material.dart';");
-    buf.writeln("import 'package:flutter_riverpod/flutter_riverpod.dart';");
-    if (usesBloc) {
-      buf.writeln("import 'package:flutter_bloc/flutter_bloc.dart';");
-    }
     buf.writeln("import 'core/app.dart';");
     buf.writeln();
     buf.writeln('void main() {');
-    buf.writeln('  runApp(const ProviderScope(child: GeneratedApp()));');
+    buf.writeln('  runApp(const GeneratedApp());');
     buf.writeln('}');
 
     _files.add(ProjectFile('lib/main.dart', buf.toString()));
   }
 
+  /// Generates a self-contained widget tree (no IR types needed).
+  String _nodeToWidget(Node n) {
+    final s = n.style;
+    switch (n.k) {
+      case NStack(dir: final d, gap: final g, kids: final kids):
+        final axis = d == Dir.dh ? 'Axis.horizontal' : 'Axis.vertical';
+        final gapPx = _gapToPx(g);
+        final children = kids.map((e) => _nodeToWidget(Node(e.id, e.k, style: e.style, role: e.role))).join(', ');
+        final hasSurface = s.bg != null || s.radius != null || s.border != null || s.shadow != null;
+        final content = (axis == Axis.vertical)
+            ? 'Column(crossAxisAlignment: CrossAxisAlignment.start, children: _gapBetween([$children], $gapPx))'
+            : 'SingleChildScrollView(scrollDirection: Axis.horizontal, clipBehavior: Clip.none, child: Row(children: _gapBetween([$children], $gapPx)))';
+        if (hasSurface) {
+          final elev = _elevToPx(s.shadow ?? Elev.ElSoft);
+          final bg = s.bg != null ? _paintToColor(s.bg!) : 'null';
+          final radius = _radiusToPx(s.radius ?? Radius.RaM);
+          final border = s.border != null ? 'BorderSide(width: ${_strokeToPx(s.border!)})' : 'BorderSide.none';
+          final pad = _measureToPx(s.pad ?? Measure.MsComfy);
+          return 'Card(elevation: $elev, color: $bg, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular($radius), side: $border), clipBehavior: Clip.antiAlias, child: Padding(padding: EdgeInsets.all($pad), child: $content))';
+        }
+        final padStr = s.pad != null ? 'EdgeInsets.all(${_measureToPx(s.pad!)})' : 'null';
+        return 'Container(padding: $padStr, child: $content)';
+      case NText(content: final c):
+        return "Text('${_escapeDart(c)}', style: TextStyle(color: ${s.fg != null ? _paintToColor(s.fg!) : null}, fontSize: ${_stepToPx(s.step ?? TypeStep.Ts0)}, fontWeight: ${_weightToFontWeight(s.weight)}, letterSpacing: ${s.track != null ? _trackToPx(s.track!) : null}), textAlign: ${_alignToTextAlign(s.align)})";
+      case NButton(label: final l, act: _):
+        return s.bg != null
+            ? "FilledButton(onPressed: () {}, child: Text('${_escapeDart(l)}'))"
+            : s.border != null
+                ? "OutlinedButton(onPressed: () {}, child: Text('${_escapeDart(l)}'))"
+                : "TextButton(onPressed: () {}, child: Text('${_escapeDart(l)}'))";
+      case NInput(cell: final cell, placeholder: final p):
+        return "TextField(decoration: InputDecoration(hintText: '${_escapeDart(p)}', border: OutlineInputBorder(borderRadius: BorderRadius.circular(${_radiusToPx(s.radius ?? Radius.RaM)}))))";
+      case NGrid(cols: final c, gap: final g, kids: final kids):
+        final n = switch (c) { Cols.c2 => 2, Cols.c3 => 3, Cols.c4 => 4, Cols.c6 => 6 };
+        final gapPx = _gapToPx(g);
+        final children = kids.map((e) => _nodeToWidget(Node(e.id, e.k, style: e.style, role: e.role))).join(', ');
+        return 'LayoutBuilder(builder: (context, constraints) { final childWidth = (constraints.maxWidth - $gapPx * ($n - 1)) / $n; return Wrap(spacing: $gapPx, runSpacing: $gapPx, children: [$children].map((c) => SizedBox(width: childWidth, child: c)).toList()); })';
+      case NImg(src: final src, alt: final a):
+        return src.startsWith('http')
+            ? "ClipRRect(borderRadius: BorderRadius.circular(${_radiusToPx(s.radius ?? Radius.RaM)}), child: Image.network('${_escapeDart(src)}', height: 160, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _imgPlaceholder('${_escapeDart(a)}')))"
+            : "_imgPlaceholder('${_escapeDart(a)}')";
+      case NEach(src: final src, kids: final kids):
+        return 'const SizedBox.shrink() /* Each requires runtime data */';
+      case NScreen(at: final at, kids: final kids):
+        final children = kids.map((e) => _nodeToWidget(Node(e.id, e.k, style: e.style, role: e.role))).join(', ');
+        return 'Column(crossAxisAlignment: CrossAxisAlignment.start, children: [$children])';
+      case NPath(:final cmds):
+        return 'const SizedBox(width: 100, height: 100)';
+      case NIf(predicate: final pred, kids: final kids):
+        final children = kids.map((e) => _nodeToWidget(Node(e.id, e.k, style: e.style, role: e.role))).join(', ');
+        return 'Column(crossAxisAlignment: CrossAxisAlignment.start, children: [$children])';
+    }
+  }
+
+  // --- Style→widget helpers (used by _nodeToWidget) ----------------------------
+
+  static String _gapToPx(SpaceRank g) => switch (g) {
+        SpaceRank.micro => '4', SpaceRank.inline => '6', SpaceRank.within => '8',
+        SpaceRank.groupPad => '12', SpaceRank.between => '20', SpaceRank.sections => '32', SpaceRank.page => '48'
+      };
+
+  static String _elevToPx(Elev e) => switch (e) {
+        Elev.ElSoft => '1', Elev.ElMid => '2', Elev.ElDeep => '4', Elev.ElHard => '8'
+      };
+
+  static String _radiusToPx(Radius r) => switch (r) {
+        Radius.RaS => '4', Radius.RaM => '8', Radius.RaL => '12', Radius.RaFull => '999'
+      };
+
+  static String _strokeToPx(Stroke s) => switch (s) {
+        Stroke.SkHair => '0.5', Stroke.SkThin => '1', Stroke.SkThick => '2'
+      };
+
+  static String _measureToPx(Measure m) => switch (m) {
+        Measure.MsTight => '2', Measure.MsSnug => '4', Measure.MsComfy => '8', Measure.MsOpen => '12', Measure.MsWide => '20'
+      };
+
+  static String _stepToPx(TypeStep t) => switch (t) {
+        TypeStep.TsM2 => '10', TypeStep.TsM1 => '12', TypeStep.Ts0 => '14', TypeStep.Ts1 => '16',
+        TypeStep.Ts2 => '18', TypeStep.Ts3 => '20', TypeStep.Ts4 => '24', TypeStep.Ts5 => '30',
+        TypeStep.Ts6 => '36', TypeStep.Ts7 => '48', TypeStep.TsMono => '13'
+      };
+
+  static String _trackToPx(Track t) => switch (t) {
+        Track.TrTight => '-0.5', Track.TrSnug => '-0.2', Track.TrNormal => '0', Track.TrLoose => '0.5'
+      };
+
+  static String _weightToFontWeight(Weight? w) => switch (w) {
+        Weight.WtThin => 'FontWeight.w100', Weight.WtLight => 'FontWeight.w300',
+        Weight.WtRegular => 'FontWeight.w400', Weight.WtMedium => 'FontWeight.w500',
+        Weight.WtBold => 'FontWeight.w700', Weight.WtHeavy => 'FontWeight.w900',
+        null => 'FontWeight.w400'
+      };
+
+  static String _alignToTextAlign(Align? a) => switch (a) {
+        Align.AlStart => 'TextAlign.start', Align.AlCenter => 'TextAlign.center',
+        Align.AlEnd => 'TextAlign.end', Align.AlStretch => 'TextAlign.start',
+        null => 'null'
+      };
+
+  static String _paintToColor(Paint p) => switch (p) {
+        PInk(t: final t) => 'const [Color(0xFF575766), Color(0xFF8E8E99), Color(0xFF111118), Color(0xFF000000), Color(0xFF17171C)][${t.index.clamp(0, 4)}]',
+        PPaper(t: final t) => 'const [Color(0xFFFFFFFF), Color(0xFFF7F7F8), Color(0xFFE5E5E8)][${t.index.clamp(0, 2)}]',
+        PBlue(t: final t) => 'const [Color(0xFFE0E7FF), Color(0xFF818CF8), Color(0xFF5C7CFF)][${t.index.clamp(0, 2)}]',
+        PAmber(t: final t) => 'const [Color(0xFFFEF3C7), Color(0xFFFBBF24), Color(0xFFD97706)][${t.index.clamp(0, 2)}]',
+        PGreen(t: final t) => 'const [Color(0xFFD1FAE5), Color(0xFF34D399), Color(0xFF059669)][${t.index.clamp(0, 2)}]',
+        PRed(t: final t) => 'const [Color(0xFFFEE2E2), Color(0xFFF87171), Color(0xFFDC2626)][${t.index.clamp(0, 2)}]',
+        PRole() => 'const Color(0xFFFFFFFF)',
+      };
+
+  static String _escapeDart(String s) => s.replaceAll("'", "\\'").replaceAll('\n', '\\n');
+
   // --- core ------------------------------------------------------------------
 
   void _emitCore(Architecture? arch) {
-    // core/app.dart
+    // core/app.dart — a self-contained widget tree that renders the IR through
+    // the full Style algebra. No IR types needed: the tree is generated as
+    // pure Flutter widget code.
     final buf = StringBuffer();
     buf.writeln("import 'package:flutter/material.dart';");
     buf.writeln("import 'theme.dart';");
@@ -161,29 +273,35 @@ class ProjectEmitter {
     buf.writeln('  }');
     buf.writeln('}');
     buf.writeln();
-    buf.writeln('class _AppShell extends ConsumerWidget {');
+    buf.writeln('class _AppShell extends StatelessWidget {');
     buf.writeln('  const _AppShell();');
     buf.writeln();
     buf.writeln('  @override');
-    buf.writeln('  Widget build(BuildContext context, WidgetRef ref) {');
+    buf.writeln('  Widget build(BuildContext context) {');
     buf.writeln('    return Scaffold(');
     buf.writeln('      body: SafeArea(');
-    // Delegate to the IR-driven widget tree (reuses the live preview structure).
-    buf.writeln('        child: _buildRoot(ref),');
+    buf.writeln('        child: ${_nodeToWidget(app.root)},');
     buf.writeln('      ),');
     buf.writeln('    );');
     buf.writeln('  }');
-    buf.writeln();
-    // The root builder reads cells from Riverpod providers seeded by IR init values.
-    buf.writeln('  Widget _buildRoot(WidgetRef ref) {');
-    buf.writeln('    // TODO: wire IR cell providers here.');
-    buf.writeln('    return const Center(child: Text("Generated by Valoric"));');
-    buf.writeln('  }');
     buf.writeln('}');
+    buf.writeln();
+    // Helper functions for the widget tree.
+    buf.writeln('List<Widget> _gapBetween(List<Widget> children, double gap) {');
+    buf.writeln('  if (gap <= 0 || children.length <= 1) return children;');
+    buf.writeln('  final out = <Widget>[];');
+    buf.writeln('  for (var i = 0; i < children.length; i++) {');
+    buf.writeln('    out.add(children[i]);');
+    buf.writeln('    if (i != children.length - 1) out.add(SizedBox(height: gap, width: gap));');
+    buf.writeln('  }');
+    buf.writeln('  return out;');
+    buf.writeln('}');
+    buf.writeln();
+    buf.writeln('Widget _imgPlaceholder(String alt) => Container(height: 160, decoration: BoxDecoration(color: const Color(0xFFF3F4F6), borderRadius: BorderRadius.circular(8)), alignment: Alignment.center, child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.image_outlined, size: 24, color: const Color(0xFF9CA3AF)), if (alt.isNotEmpty) Text(alt, style: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 12))]));');
 
     _files.add(ProjectFile('lib/core/app.dart', buf.toString()));
 
-    // core/theme.dart
+    // core/theme.dart — uses DesignSystem variants
     final t = StringBuffer();
     t.writeln("import 'package:flutter/material.dart';");
     t.writeln();
@@ -192,14 +310,19 @@ class ProjectEmitter {
     t.writeln();
     t.writeln('  static ThemeData get light => ThemeData(');
     t.writeln('    useMaterial3: true,');
-    t.writeln('    colorScheme: ColorScheme.fromSeed(seedColor: _accent, brightness: Brightness.light),');
+    t.writeln('    colorScheme: ColorScheme.fromSeed(seedColor: _accent, brightness: Brightness.light, surface: const Color(0xFFFFFFFF), onSurface: const Color(0xFF111118)),');
     t.writeln('    scaffoldBackgroundColor: const Color(0xFFFFFFFF),');
+    t.writeln('    cardTheme: const CardThemeData(elevation: 1, margin: EdgeInsets.zero),');
+    t.writeln('    inputDecorationTheme: InputDecorationTheme(filled: true, fillColor: const Color(0xFFF7F7F8), border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: const Color(0xFFD4D4D9))), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: const Color(0xFFD4D4D9))), focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: _accent, width: 1.5)), contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10), isDense: true),');
+    t.writeln('    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(backgroundColor: _accent, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)), textStyle: const TextStyle(fontWeight: FontWeight.w500))),');
     t.writeln('  );');
     t.writeln();
     t.writeln('  static ThemeData get dark => ThemeData(');
     t.writeln('    useMaterial3: true,');
-    t.writeln('    colorScheme: ColorScheme.fromSeed(seedColor: _accent, brightness: Brightness.dark),');
+    t.writeln('    brightness: Brightness.dark,');
+    t.writeln('    colorScheme: ColorScheme.fromSeed(seedColor: _accent, brightness: Brightness.dark, surface: const Color(0xFF0E0E10)),');
     t.writeln('    scaffoldBackgroundColor: const Color(0xFF0E0E10),');
+    t.writeln('    cardTheme: const CardThemeData(elevation: 2, margin: EdgeInsets.zero),');
     t.writeln('  );');
     t.writeln('}');
 

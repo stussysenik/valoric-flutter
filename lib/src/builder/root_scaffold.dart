@@ -23,6 +23,7 @@ import 'marketing_scaffold.dart';
 import 'nav_sidebar.dart';
 import 'projects_screen.dart';
 import 'project_store.dart';
+import 'showcase_screen.dart';
 import 'saas/pricing_screen.dart';
 import 'saas/workspace_store_stub.dart' if (dart.library.html) 'saas/workspace_store.dart';
 import 'settings_screen.dart';
@@ -111,6 +112,8 @@ class _RootScaffoldState extends State<RootScaffold> {
 
   Widget _contentFor(NavDestination dest) {
     switch (dest) {
+      case NavDestination.showcase:
+        return const ShowcaseScreen();
       case NavDestination.marketing:
         return MarketingScaffold(
           generator: widget.generator,
