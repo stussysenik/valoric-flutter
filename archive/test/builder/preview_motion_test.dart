@@ -53,8 +53,8 @@ void main() {
       (tester) async {
     await tester.pumpWidget(_harness(GenerationStatus.idle, null, null));
 
-    // The empty state invites a tap-to-try, not a blank slate.
-    expect(find.textContaining('Start building'), findsOneWidget);
+    // The empty state is a paper panel inviting a prompt, not a blank slate.
+    expect(find.textContaining('command center'), findsOneWidget);
     expect(find.byType(AnimatedSwitcher), findsNothing);
   });
 

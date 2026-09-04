@@ -8,51 +8,30 @@
 //   (nothing, or =mock)                       → offline mock, the default
 // so the builder runs with no network out of the box. The Cerebras key comes
 // from --dart-define=CEREBRAS_API_KEY=... (never hardcoded).
-//
-// The B2B surface (sign in → workspace dashboard → builder) wraps the builder.
-// Sign in provisions a workspace on the free tier; the dashboard is where teams
-// manage projects, seats, hosting, and plans. Everything is local-first — the
-// whole surface works offline.
 
 import 'package:flutter/material.dart';
 
-import 'src/builder/app_theme.dart';
-import 'src/builder/builder_screen.dart' show resolveGenerator;
-import 'src/builder/project_store.dart';
-import 'src/builder/root_scaffold.dart';
-import 'src/builder/saas/workspace_store_stub.dart'
-    if (dart.library.html) 'src/builder/saas/workspace_store.dart';
+import 'src/ai/cerebras_generator.dart';
+import 'src/ai/generator.dart';
+import 'src/ai/mock_generator.dart';
+import 'src/builder/builder_screen.dart';
 
 void main() {
-  runApp(const ValoricRoot());
+  runApp(const ValoricApp());
 }
 
-class ValoricRoot extends StatefulWidget {
-  const ValoricRoot({super.key});
-
-  @override
-  State<ValoricRoot> createState() => _ValoricRootState();
+/// Selects the generator from the launch environment. A non-empty
+/// [cerebrasKey] yields a live Cerebras client; anything else yields the
+/// offline mock (the default — the builder is fully drivable with no network).
+Generator resolveGenerator({String? cerebrasKey}) {
+  if (cerebrasKey != null && cerebrasKey.isNotEmpty) {
+    return CerebrasGenerator(apiKey: cerebrasKey);
+  }
+  return const MockGenerator();
 }
 
-class _ValoricRootState extends State<ValoricRoot> {
-  final _saasStore = SaasWorkspaceStore();
-  final _projectStore = ProjectStore();
-
-  @override
-  void initState() {
-    super.initState();
-    _saasStore.addListener(_onStoreChange);
-  }
-
-  @override
-  void dispose() {
-    _saasStore.removeListener(_onStoreChange);
-    super.dispose();
-  }
-
-  void _onStoreChange() {
-    if (mounted) setState(() {});
-  }
+class ValoricApp extends StatelessWidget {
+  const ValoricApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -66,12 +45,11 @@ class _ValoricRootState extends State<ValoricRoot> {
     return MaterialApp(
       title: 'Valoric',
       debugShowCheckedModeBanner: false,
-      theme: BuilderTheme.light,
-      home: RootScaffold(
-        saasStore: _saasStore,
-        projectStore: _projectStore,
-        generator: gen,
+      theme: ThemeData(
+        useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF5C7CFF)),
       ),
+      home: BuilderScreen(generator: gen),
     );
   }
 }

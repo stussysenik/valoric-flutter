@@ -12,14 +12,11 @@
 import 'package:flutter/material.dart' hide Align;
 import 'dart:ui' as ui;
 
-import '../builder/app_theme.dart';
-import '../builder/content_edit_scope.dart';
 import '../eval/eval.dart';
 import '../eval/history.dart';
 import '../ir/ir.dart';
 import '../scale/parametric.dart';
 import '../scale/style.dart';
-import '../semantics/semantic_tree.dart';
 
 /// The unit an interaction reports: a structured [DevEvent] (what happened —
 /// the pressed button+label, the typed text, the teleport target) paired with
@@ -117,22 +114,6 @@ class GeneratedAppTheme {
       b == Brightness.dark ? dark : light;
 }
 
-/// Carries the live [SemanticTree] down the emit walk so each node can attach
-/// real Semantics. Provided once at [ValoricApp.build]; the walk reads it with
-/// [SemanticScope.of]. Without it (isolated widget tests), [of] returns null and
-/// the walk renders as before — semantics are additive, never required.
-class SemanticScope extends InheritedWidget {
-  final SemanticTree tree;
-
-  const SemanticScope({super.key, required this.tree, required super.child});
-
-  static SemanticTree? of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<SemanticScope>()?.tree;
-
-  @override
-  bool updateShouldNotify(SemanticScope oldWidget) => oldWidget.tree != tree;
-}
-
 /// Root widget: holds the live runtime and re-folds + re-renders on every step.
 /// An interaction is never a crash — Eval returns a Stepped, and only SOk
 /// advances the runtime; a Refusal leaves the last good state standing.
@@ -156,24 +137,12 @@ class ValoricApp extends StatefulWidget {
   /// the current chrome brightness so the preview never discolors against it.
   final Brightness brightness;
 
-  /// Content-mode seam. When [contentEditEnabled] is true, [Emit] renders each
-  /// [NText] as an inline editable field seeded from [contentOverrides]
-  /// (nodeId → text, falling back to the IR content). Edits route back through
-  /// [onContentTextChanged]; the real IR is never mutated. Both null in the
-  /// isolated widget tests, which keep their uncontrolled, read-only walk.
-  final bool contentEditEnabled;
-  final Map<String, String>? contentOverrides;
-  final void Function(String nodeId, String text)? onContentTextChanged;
-
   const ValoricApp({
     super.key,
     required this.app,
     this.rt,
     this.onStepped,
     this.brightness = Brightness.light,
-    this.contentEditEnabled = false,
-    this.contentOverrides,
-    this.onContentTextChanged,
   });
 
   @override
@@ -216,26 +185,15 @@ class _ValoricAppState extends State<ValoricApp> {
   Widget build(BuildContext context) {
     final live = _rt;
     final doc = Eval.fold(live, {});
-    // The semantic tree is built once per render from the live runtime and
-    // provided to the walk through [SemanticScope]; the emitter reads it to
-    // attach real Semantics to each node. Rebuilt on every step so live values
-    // (input text, current screen) stay current.
-    final tree = SemanticTree.of(live);
     return Directionality(
       textDirection: TextDirection.ltr,
       child: Theme(
         data: const GeneratedAppTheme().theme(widget.brightness),
-        child: EmitterDesignScope(
-          designSystem: DesignSystem.scandinavian,
-          child: Scaffold(
-            backgroundColor: _bgColor(doc.root.style),
-            body: SafeArea(
-              child: SemanticScope(
-                tree: tree,
-                child: SingleChildScrollView(
-                  child: Emit.node(live, doc.root, _onStepped),
-                ),
-              ),
+        child: Scaffold(
+          backgroundColor: _bgColor(doc.root.style),
+          body: SafeArea(
+            child: SingleChildScrollView(
+              child: Emit.node(live, doc.root, _onStepped),
             ),
           ),
         ),
@@ -255,38 +213,9 @@ class Emit {
         final selectedId = scope?.selectedNodeId;
         final isSelected = selectedId == n.id;
 
-        // Content mode: an override map + callback live above the walk in a
-        // [ContentEditScope]. When enabled, [NText] renders as an inline
-        // editable field seeded from the override (falling back to the IR
-        // content); edits route back through [onContentTextChanged].
-        final ce = ContentEditScope.of(context);
-        final ceEnabled = ce?.enabled ?? false;
-        final ceOverrides = ce?.overrides;
-        final ceChanged = ce?.onTextChanged;
-        String? effectiveText(NodeKind k) => switch (k) {
-          NText(content: final c) =>
-            (ceEnabled && ceOverrides?.containsKey(n.id) == true)
-                ? ceOverrides![n.id]
-                : c,
-          _ => null,
-        };
+        final raw = _nodeRaw(rt, n, step, cfg);
 
-        final raw = _nodeRaw(
-          rt,
-          n,
-          step,
-          cfg,
-          contentEditEnabled: ceEnabled,
-          effectiveText: effectiveText(n.k),
-          onContentTextChanged: ceEnabled ? ceChanged : null,
-        );
-
-        // Real Semantics: the a11y/content tree becomes navigable. The matching
-        // SemanticNode is looked up from the SemanticScope provided once at
-        // ValoricApp.build; without the scope (isolated tests) we render as before.
-        final withSemantics = _semantics(raw, SemanticScope.of(context), n.id, rt, step);
-
-        if (scope?.onSelectNode == null) return withSemantics;
+        if (scope?.onSelectNode == null) return raw;
 
         return MouseRegion(
           cursor: SystemMouseCursors.click,
@@ -300,7 +229,7 @@ class Emit {
                       borderRadius: BorderRadius.circular(4),
                     )
                   : null,
-              child: withSemantics,
+              child: raw,
             ),
           ),
         );
@@ -308,70 +237,25 @@ class Emit {
     );
   }
 
-  /// Wraps [raw] in a real [Semantics] widget derived from the matching
-  /// [SemanticNode] (looked up by id). Without a [SemanticTree] in scope, [raw]
-  /// passes through untouched. Each navigable node becomes its own semantics
-  /// boundary (container: true) carrying its role, label, live value and — for
-  /// interactive nodes — an onTap that fires the same [Eval.press] the pointer
-  /// path does, so a screen-reader activation matches a tap.
-  static Widget _semantics(
-      Widget raw, SemanticTree? tree, String id, Rt rt, StepFn step) {
-    final sn = tree?.nodeById(id);
-    if (sn == null) return raw;
-    return Semantics(
-      container: true,
-      label: sn.label,
-      value: sn.value,
-      button: sn.role == SemanticRole.button || sn.role == SemanticRole.link,
-      textField: sn.role == SemanticRole.input,
-      image: sn.role == SemanticRole.image,
-      header: sn.role == SemanticRole.heading || sn.role == SemanticRole.subheading,
-      enabled: sn.interactive,
-      onTap: sn.interactive ? () => step(DevPressed(id, sn.label ?? ''), Eval.press(rt, id)) : null,
-      child: raw,
-    );
-  }
-
   static Widget _nodeRaw(
     Rt rt,
     Node n,
     StepFn step,
-    ParametricConfig cfg, {
-    bool contentEditEnabled = false,
-    String? effectiveText,
-    void Function(String nodeId, String text)? onContentTextChanged,
-  }) {
+    ParametricConfig cfg,
+  ) {
     switch (n.k) {
       case NStack(dir: final d, gap: final g, kids: final kids):
         return _stack(rt, kids, d, g, n.style, step, cfg);
       case NText(content: final c):
-        final text = effectiveText ?? c;
         final style = TextStyle(
             color: _fgColor(n.style),
             fontSize: _fontSize(n.style, cfg),
             fontWeight: _fontWeight(n.style),
             fontFamily: _fontFamily(n.style),
             letterSpacing: _letterSpacing(n.style));
-        // Content mode: the same text, but inline-editable — wording changes,
-        // layout untouched. A borderless TextField reads as body text until
-        // focused, matching the property inspector's editable fields.
-        if (contentEditEnabled) {
-          // Same padding as the static branch so the editable field occupies the
-          // exact same space — layout untouched, only the wording is live.
-          return Padding(
-            padding: _pad(n.style, cfg),
-            child: _InlineEditableText(
-              nodeId: n.id,
-              text: text,
-              textAlign: _textAlign(n.style),
-              style: style,
-              onContentTextChanged: onContentTextChanged,
-            ),
-          );
-        }
         return Padding(
           padding: _pad(n.style, cfg),
-          child: Text(text, textAlign: _textAlign(n.style), style: style),
+          child: Text(c, textAlign: _textAlign(n.style), style: style),
         );
       case NButton(label: final l, act: _):
         return _button(rt, n.id, l, n.style, step, cfg);
@@ -615,7 +499,7 @@ class Emit {
 
     final textColor = hasFill
         ? const Color(0xFFFFFFFF)
-        : (_paintColor(bs.fg, _activeAccentColor()));
+        : (_paintColor(bs.fg, _activeAccentColor));
     final buttonTextStyle = TextStyle(
         color: textColor,
         fontWeight: _fontWeight(bs),
@@ -632,7 +516,7 @@ class Emit {
       button = FilledButton(
         onPressed: onPressed,
         style: FilledButton.styleFrom(
-          backgroundColor: _paintColor(bs.bg, _activeAccentColor()),
+          backgroundColor: _paintColor(bs.bg, _activeAccentColor),
           foregroundColor: const Color(0xFFFFFFFF),
           shape: radius != null
               ? RoundedRectangleBorder(borderRadius: radius)
@@ -646,7 +530,7 @@ class Emit {
       button = OutlinedButton(
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
-          foregroundColor: _paintColor(bs.fg, _activeAccentColor()),
+          foregroundColor: _paintColor(bs.fg, _activeAccentColor),
           side: BorderSide(
               color: _strokeColor(bs.border!), width: _strokeWidth(bs.border!)),
           shape: radius != null
@@ -661,7 +545,7 @@ class Emit {
       button = TextButton(
         onPressed: onPressed,
         style: TextButton.styleFrom(
-          foregroundColor: _paintColor(bs.fg, _activeAccentColor()),
+          foregroundColor: _paintColor(bs.fg, _activeAccentColor),
           shape: radius != null
               ? RoundedRectangleBorder(borderRadius: radius)
               : null,
@@ -677,11 +561,9 @@ class Emit {
     );
   }
 
-  /// The active accent color from the design system. Falls back to the
-  /// Valoric electric accent when no DesignModeScope is in context.
-  static Color _activeAccentColor() => DesignSystem.scandinavian.accent == const PBlue(BlueTone.blueDeep)
-      ? const Color(0xFF5C7CFF)
-      : const Color(0xFF5C7CFF);
+  /// The Valoric electric accent. The generated app's own palette drives every
+  /// interactive color; there is no external design system to consult.
+  static const Color _activeAccentColor = Color(0xFF5C7CFF);
 
   static List<Widget> _gapBetween(List<Widget> children, double gap) {
     if (gap <= 0 || children.length <= 1) return children;
@@ -791,87 +673,6 @@ class _InputState extends State<_Input> {
           isDense: true,
         ),
         onChanged: (t) => widget.step(DevEdited(widget.id, t), Eval.edit(widget.rt, widget.id, t)),
-      ),
-    );
-  }
-}
-
-/// One inline-editable text node — content mode's projection of [NText]. It
-/// looks like body text until focused (borderless, same style), then accepts
-/// edits that route back through [onContentTextChanged]. The controller is
-/// seeded from the resolved text and only synced on external change while the
-/// field is *un*focused, so typing is never clobbered mid-keystroke — the same
-/// contract [_Input] honors for input cells.
-class _InlineEditableText extends StatefulWidget {
-  final String nodeId;
-  final String text;
-  final TextAlign? textAlign;
-  final TextStyle style;
-  final void Function(String nodeId, String text)? onContentTextChanged;
-
-  const _InlineEditableText({
-    required this.nodeId,
-    required this.text,
-    required this.textAlign,
-    required this.style,
-    this.onContentTextChanged,
-  });
-
-  @override
-  State<_InlineEditableText> createState() => _InlineEditableTextState();
-}
-
-class _InlineEditableTextState extends State<_InlineEditableText> {
-  late final TextEditingController _c;
-  final FocusNode _focus = FocusNode();
-  bool _seeded = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _c = TextEditingController(text: widget.text);
-    _seeded = true;
-  }
-
-  @override
-  void didUpdateWidget(_InlineEditableText old) {
-    super.didUpdateWidget(old);
-    // Sync an external override (e.g. reverting to IR text) only while the user
-    // is not actively editing this field — otherwise keystrokes get clobbered.
-    if (_seeded &&
-        !_focus.hasFocus &&
-        widget.text != old.text &&
-        _c.text != widget.text) {
-      _c.text = widget.text;
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    _focus.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // IntrinsicWidth: a TextField's InputDecorator cannot take an unbounded
-    // width (it asserts maxWidth < infinity), but a text node can live inside a
-    // horizontal scroll row. Sizing to the text's intrinsic width keeps the
-    // field the exact width of the wording it replaces — invisible until edited.
-    return IntrinsicWidth(
-      child: TextField(
-        controller: _c,
-        focusNode: _focus,
-        textAlign: widget.textAlign ?? TextAlign.start,
-        maxLines: null,
-        style: widget.style,
-        decoration: const InputDecoration(
-          isDense: true,
-          border: InputBorder.none,
-          contentPadding: EdgeInsets.zero,
-        ),
-        onChanged: (t) => widget.onContentTextChanged?.call(widget.nodeId, t),
       ),
     );
   }
