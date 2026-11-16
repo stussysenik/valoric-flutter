@@ -7,10 +7,12 @@ class ConvexSession {
   String? _userId;
   String? _email;
 
+  // ignore: unnecessary_getters_setters
   String? get userId => _userId;
 
   set userId(String? value) => _userId = value;
 
+  // ignore: unnecessary_getters_setters
   String? get email => _email;
 
   set email(String? value) => _email = value;

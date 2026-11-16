@@ -40,12 +40,12 @@ class DartCodeGenerator {
     _ln('');
     _ln('  @override');
     _ln('  Widget build(BuildContext context) {');
-    _ln("    return MaterialApp(");
+    _ln('    return MaterialApp(');
     _ln("      title: 'Generated App',");
     _ln('      debugShowCheckedModeBanner: false,');
     _ln('      theme: ThemeData(');
     _ln('        useMaterial3: true,');
-    _ln("        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF5C7CFF)),");
+    _ln('        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF5C7CFF)),');
     _ln('      ),');
     _ln('      home: const _AppShell(),');
     _ln('    );');
@@ -245,7 +245,7 @@ class DartCodeGenerator {
         NImg(:final src) => _buildImg(src),
         NGrid(:final cols, :final kids) => _buildGrid(cols, kids),
         NScreen(:final at, :final kids) => _buildScreen(at, kids),
-        NPath() => "const SizedBox(width: 100, height: 100, child: Icon(Icons.star))",
+        NPath() => 'const SizedBox(width: 100, height: 100, child: Icon(Icons.star))',
         NIf(:final predicate, :final kids) => _buildIf(predicate, kids),
       };
 
@@ -337,6 +337,7 @@ class DartCodeGenerator {
         FShowBool() => '$inner ? "true" : "false"',
         FReadInt() => 'int.tryParse($inner) ?? 0',
         FCount() => '$inner.length',
+        FIsEmpty() => '$inner.isEmpty',
         FProject(:final field) => '$inner.map((e) => e["$field"]).toList()',
         FSort(:final field, :final dir) =>
           dir == Ord.up
@@ -344,6 +345,8 @@ class DartCodeGenerator {
               : '(List.of($inner)..sort((a, b) => b["$field"].compareTo(a["$field"]))).toList()',
         FFilter(:final pred) =>
           '$inner.where((item) => item["${pred.field}"] == ${_expr(pred.to)}).toList()',
+        FSum(:final field) =>
+          '$inner.fold(0, (a, item) => a + (item["$field"] as int))',
       };
 
   String _binOp(Bin op) => switch (op) {

@@ -126,7 +126,6 @@ class EvalRunner {
     final findings = <Finding>[];
     var buttonCount = 0;
     var inputCount = 0;
-    var eachCount = 0;
     var actionCount = 0;
 
     void walk(NodeKind k) {
@@ -151,7 +150,6 @@ class EvalRunner {
                 'input binds no cell'));
           }
         case NEach(src: final src):
-          eachCount++;
           if (src.isEmpty) {
             findings.add(Finding('interactivity', Severity.error,
                 'each iterates no source cell'));

@@ -457,8 +457,9 @@ class _GraphPainter extends CustomPainter {
           ..color = tick
           ..strokeWidth = 0.5,
       );
-      if (major)
+      if (major) {
         _paintLabel(canvas, '${(wx).round()}', Offset(sx + 2, 2), labelStyle);
+      }
     }
 
     // Left ruler — one tick per horizontal grid line that falls in the viewport.

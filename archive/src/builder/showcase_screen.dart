@@ -13,10 +13,8 @@ import '../ai/composition_engine.dart';
 import '../emit/emit.dart';
 import '../eval/eval.dart';
 import '../ir/ir.dart';
-import '../scale/style.dart';
 import 'app_theme.dart';
 import 'preview_canvas.dart';
-import 'shimmer.dart';
 
 /// The active design system variant. Cycling these re-renders the same IR
 /// differently — the core proof that design knowledge is configuration.
@@ -95,6 +93,7 @@ class _ShowcaseScreenState extends State<ShowcaseScreen> {
     ),
   ]);
 
+  // ignore: unused_field
   Rt? _rt;
 
   @override

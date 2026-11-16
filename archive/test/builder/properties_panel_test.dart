@@ -19,7 +19,7 @@ void main() {
   // CustomPaint pixels.
   const reader = _TitleReader();
 
-  Widget _harness(String? selectedId) => MaterialApp(
+  Widget harness(String? selectedId) => MaterialApp(
         home: Scaffold(
           body: GraphScope(
             graph: valoricGraph,
@@ -37,7 +37,7 @@ void main() {
   testWidgets('editing a title in the inspector rebinds the other view',
       (tester) async {
     final node = valoricGraph.nodes.first;
-    await tester.pumpWidget(_harness(node.id));
+    await tester.pumpWidget(harness(node.id));
     await tester.pumpAndSettle();
 
     // Both surfaces start on the canonical title.
@@ -59,7 +59,7 @@ void main() {
     final a = valoricGraph.nodes.first;
     final b = valoricGraph.nodes[1];
 
-    await tester.pumpWidget(_harness(a.id));
+    await tester.pumpWidget(harness(a.id));
     await tester.pumpAndSettle();
 
     // Edit A's title (not committed anywhere that matters — harness onChange is
@@ -67,7 +67,7 @@ void main() {
     await tester.enterText(find.byType(TextField).first, 'TEMP');
     await tester.pumpAndSettle();
 
-    await tester.pumpWidget(_harness(b.id));
+    await tester.pumpWidget(harness(b.id));
     await tester.pumpAndSettle();
 
     // The title field now holds B's title, not the stale "TEMP".

@@ -13,6 +13,7 @@ import 'dart:convert';
 
 import '../ir/ir.dart';
 import 'generator.dart';
+import 'showcase_apps.dart';
 
 class MockGenerator implements Generator {
   const MockGenerator();
@@ -57,6 +58,31 @@ class MockGenerator implements Generator {
     }
     if (text.contains('setting') || text.contains('profile') || text.contains('form')) {
       return _settingsForm;
+    }
+    // Showcase apps — FastHTML-caliber demos proving what the IR pipeline renders.
+    if (text.contains('social') || text.contains('feed')) {
+      return jsonDecode(ShowcaseApps.generate('social')!) as Map<String, dynamic>;
+    }
+    if (text.contains('commerce') || text.contains('store') || text.contains('shop')) {
+      return jsonDecode(ShowcaseApps.generate('commerce')!) as Map<String, dynamic>;
+    }
+    if (text.contains('music') || text.contains('player') || text.contains('playlist')) {
+      return jsonDecode(ShowcaseApps.generate('music')!) as Map<String, dynamic>;
+    }
+    if (text.contains('calendar') || text.contains('schedule') || text.contains('events')) {
+      return jsonDecode(ShowcaseApps.generate('calendar')!) as Map<String, dynamic>;
+    }
+    if (text.contains('chat') || text.contains('message') || text.contains('conversation')) {
+      return jsonDecode(ShowcaseApps.generate('chat')!) as Map<String, dynamic>;
+    }
+    if (text.contains('fitness') || text.contains('workout') || text.contains('health')) {
+      return jsonDecode(ShowcaseApps.generate('fitness')!) as Map<String, dynamic>;
+    }
+    if (text.contains('transaction') || text.contains('finance') || text.contains('money')) {
+      return jsonDecode(ShowcaseApps.generate('transactions')!) as Map<String, dynamic>;
+    }
+    if (text.contains('onboarding') || text.contains('wizard') || text.contains('setup')) {
+      return jsonDecode(ShowcaseApps.generate('onboarding')!) as Map<String, dynamic>;
     }
     return _landingPage; // the headline case (matches the reference UI)
   }
@@ -1085,6 +1111,7 @@ class MockGenerator implements Generator {
     ];
     final recTy = {'t': 'rec', 'fields': recFields};
 
+    // ignore: unused_element
     Map<String, dynamic> rec(String key, String title, {bool claimed = false}) => {
           't': 'rec',
           'fields': [

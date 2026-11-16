@@ -8,13 +8,10 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../ai/generator.dart';
-import '../eval/eval.dart';
 import '../eval/history.dart';
 import '../ir/ir.dart';
 import '../scale/parametric.dart';
-import '../scale/scale.dart';
 import 'app_theme.dart';
-import 'style_readback.dart';
 
 enum InspectorTab { smalltalk, parametric, compiler, json }
 
@@ -294,7 +291,7 @@ class _SmalltalkObjectsView extends StatelessWidget {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: history!.steps.length,
-              separatorBuilder: (_, __) => const Divider(height: 1),
+              separatorBuilder: (_, _) => const Divider(height: 1),
               itemBuilder: (context, idx) {
                 final step = history!.steps[idx];
                 final isCurrent = idx == history!.currentIndex;

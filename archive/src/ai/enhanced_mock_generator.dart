@@ -1,3 +1,4 @@
+// ignore_for_file: unused_element
 // Enhanced mock generator — handles long, complex prompts (up to 650 words) with
 // template composition and realistic seed data. Where the original mock generator
 // maps keywords to single templates, this one:
@@ -308,7 +309,7 @@ class EnhancedMockGenerator implements Generator {
           'style': {'bg': 'paper-deep', 'pad': 'comfy', 'border': {'w': 'hair'}},
           'kids': _pos([
             for (final c in analysis.concepts)
-              _n('tab-${c}', 'button', {
+              _n('tab-$c', 'button', {
                 'label': _conceptLabel(c),
                 'act': {'a': 'set', 'cell': 'view', 'to': c},
                 'style': {'bg': c == analysis.concepts.first ? 'blue-mid' : 'paper-deep', 'pad': 'comfy', 'radius': 'full'},
@@ -767,10 +768,10 @@ class EnhancedMockGenerator implements Generator {
       [
         for (final c in cols) ...[
           {'src': '$c-n', 'dst': '$c-count', 'fn': 'show-int', 'slot': 'text'},
-          {'src': '.title', 'dst': '${c}-title', 'fn': 'id-str', 'slot': 'text'},
-          {'src': '.assignee', 'dst': '${c}-assignee', 'fn': 'id-str', 'slot': 'text'},
-          {'src': '.priority', 'dst': '${c}-priority', 'fn': 'id-str', 'slot': 'text'},
-          {'src': '.points', 'dst': '${c}-points', 'fn': 'show-int', 'slot': 'text'},
+          {'src': '.title', 'dst': '$c-title', 'fn': 'id-str', 'slot': 'text'},
+          {'src': '.assignee', 'dst': '$c-assignee', 'fn': 'id-str', 'slot': 'text'},
+          {'src': '.priority', 'dst': '$c-priority', 'fn': 'id-str', 'slot': 'text'},
+          {'src': '.points', 'dst': '$c-points', 'fn': 'show-int', 'slot': 'text'},
         ],
       ],
       _n('app', 'stack', {
@@ -816,7 +817,7 @@ class EnhancedMockGenerator implements Generator {
                     }),
                     _n('$c-list', 'each', {
                       'src': c,
-                      'kids': _pos([_n('${c}-card', 'stack', {
+                      'kids': _pos([_n('$c-card', 'stack', {
                         'dir': 'v',
                         'gap': 'within-group',
                         'style': {
@@ -827,14 +828,14 @@ class EnhancedMockGenerator implements Generator {
                           'shadow': 'soft',
                         },
                         'kids': _pos([
-                          _n('${c}-title', 'text', {'content': '', 'style': {'weight': 'medium'}}),
-                          _n('${c}-card-meta', 'stack', {
+                          _n('$c-title', 'text', {'content': '', 'style': {'weight': 'medium'}}),
+                          _n('$c-card-meta', 'stack', {
                             'dir': 'h',
                             'gap': 'micro',
                             'kids': _pos([
-                              _n('${c}-priority', 'text', {'content': '', 'style': {'fg': 'ink-soft', 'step': '0'}}),
-                              _n('${c}-assignee', 'text', {'content': '', 'style': {'fg': 'ink-soft', 'step': '0'}}),
-                              _n('${c}-points', 'text', {'content': '', 'style': {'fg': 'ink-soft', 'step': '0'}}),
+                              _n('$c-priority', 'text', {'content': '', 'style': {'fg': 'ink-soft', 'step': '0'}}),
+                              _n('$c-assignee', 'text', {'content': '', 'style': {'fg': 'ink-soft', 'step': '0'}}),
+                              _n('$c-points', 'text', {'content': '', 'style': {'fg': 'ink-soft', 'step': '0'}}),
                             ]),
                           }),
                         ]),
@@ -7047,10 +7048,10 @@ class EnhancedMockGenerator implements Generator {
         [
           _listCell('expenses', [{'name': 'key', 'ty': 'str'}, {'name': 'category', 'ty': 'str'}, {'name': 'description', 'ty': 'str'}, {'name': 'amount', 'ty': 'str'}, {'name': 'date', 'ty': 'str'}, {'name': 'isRecurring', 'ty': 'str'}], [
             {'key': 'bt1', 'category': 'Housing', 'description': 'Monthly Rent', 'amount': '\\,500', 'date': 'Jan 1', 'isRecurring': 'true'},
-            {'key': 'bt2', 'category': 'Food', 'description': 'Groceries', 'amount': '\', 'date': 'Jan 5', 'isRecurring': 'true'},
-            {'key': 'bt3', 'category': 'Transport', 'description': 'Gas', 'amount': '\ ', 'date': 'Jan 8', 'isRecurring': 'false'},
-            {'key': 'bt4', 'category': 'Entertainment', 'description': 'Streaming Services', 'amount': '\', 'date': 'Jan 10', 'isRecurring': 'true'},
-            {'key': 'bt5', 'category': 'Utilities', 'description': 'Electric Bill', 'amount': '\', 'date': 'Jan 15', 'isRecurring': 'true'},
+            {'key': 'bt2', 'category': 'Food', 'description': 'Groceries', 'amount': '', 'date': 'Jan 5', 'isRecurring': 'true'},
+            {'key': 'bt3', 'category': 'Transport', 'description': 'Gas', 'amount': ' ', 'date': 'Jan 8', 'isRecurring': 'false'},
+            {'key': 'bt4', 'category': 'Entertainment', 'description': 'Streaming Services', 'amount': '', 'date': 'Jan 10', 'isRecurring': 'true'},
+            {'key': 'bt5', 'category': 'Utilities', 'description': 'Electric Bill', 'amount': '', 'date': 'Jan 15', 'isRecurring': 'true'},
           ]),
         ],
         [

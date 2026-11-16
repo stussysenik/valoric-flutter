@@ -15,8 +15,8 @@
 //   - This is the seam between the Flutter kernel and the web target:
 //     the kernel produces IR, WebEmit produces HTML, this renders it.
 
+// ignore: deprecated_member_use
 import 'dart:html' as html;
-import 'dart:ui' as ui;
 import 'dart:ui_web' as ui_web;
 
 import 'package:flutter/foundation.dart';

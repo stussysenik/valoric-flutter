@@ -32,6 +32,11 @@ class Rt {
   final Map<String, String> slots;
   final Map<String, NodeKind> kinds;
   final Map<String, String> paths;
+
+  /// For every node inside an NEach: the repeater's source cell. A field read
+  /// at press time belongs to the row the press came from — the repeater that
+  /// visually owns the button, not the action's target list.
+  final Map<String, String> rowSrc;
   final Map<String, List<int>> byCell;
   final List<int> order;
 
@@ -50,6 +55,7 @@ class Rt {
     required this.slots,
     required this.kinds,
     required this.paths,
+    required this.rowSrc,
     required this.byCell,
     required this.order,
     required this.derivedFrom,
@@ -119,7 +125,8 @@ class Eval {
     final kinds = <String, NodeKind>{};
     final paths = <String, String>{};
     final slots = <String, String>{};
-    _seed(own.root, 'root', kinds, paths, slots);
+    final rowSrc = <String, String>{};
+    _seed(own.root, 'root', null, kinds, paths, slots, rowSrc);
 
     final order = [for (var i = 0; i < own.edges.length; i++) i];
     final byCell = <String, List<int>>{};
@@ -139,6 +146,7 @@ class Eval {
       slots: slots,
       kinds: kinds,
       paths: paths,
+      rowSrc: rowSrc,
       byCell: byCell,
       order: order,
       derivedFrom: derivedFrom,
@@ -151,26 +159,28 @@ class Eval {
   }
 
   /// A node's own content/label is its slot's value until an edge writes it.
-  static void _seed(Node n, String path, Map<String, NodeKind> kinds,
-      Map<String, String> paths, Map<String, String> slots) {
+  static void _seed(Node n, String path, String? src, Map<String, NodeKind> kinds,
+      Map<String, String> paths, Map<String, String> slots,
+      Map<String, String> rowSrc) {
     kinds[n.id] = n.k;
     paths[n.id] = path;
+    if (src != null) rowSrc[n.id] = src;
     switch (n.k) {
       case NStack(kids: final kids) || NIf(kids: final kids):
         for (var i = 0; i < kids.length; i++) {
-          _seedEntry(kids[i], '$path.kids[$i]', kinds, paths, slots);
+          _seedEntry(kids[i], '$path.kids[$i]', src, kinds, paths, slots, rowSrc);
         }
-      case NEach(kids: final kids):
+      case NEach(kids: final kids, src: final eachSrc):
         for (var i = 0; i < kids.length; i++) {
-          _seedEntry(kids[i], '$path.kids[$i]', kinds, paths, slots);
+          _seedEntry(kids[i], '$path.kids[$i]', eachSrc, kinds, paths, slots, rowSrc);
         }
       case NGrid(kids: final kids):
         for (var i = 0; i < kids.length; i++) {
-          _seedEntry(kids[i], '$path.kids[$i]', kinds, paths, slots);
+          _seedEntry(kids[i], '$path.kids[$i]', src, kinds, paths, slots, rowSrc);
         }
       case NScreen(kids: final kids):
         for (var i = 0; i < kids.length; i++) {
-          _seedEntry(kids[i], '$path.kids[$i]', kinds, paths, slots);
+          _seedEntry(kids[i], '$path.kids[$i]', src, kinds, paths, slots, rowSrc);
         }
       case NText(content: final c):
         slots[seat(n.id, Slot.sText)] = c;
@@ -180,26 +190,28 @@ class Eval {
     }
   }
 
-  static void _seedEntry(ChildEntry e, String path, Map<String, NodeKind> kinds,
-      Map<String, String> paths, Map<String, String> slots) {
+  static void _seedEntry(ChildEntry e, String path, String? src,
+      Map<String, NodeKind> kinds, Map<String, String> paths,
+      Map<String, String> slots, Map<String, String> rowSrc) {
     kinds[e.id] = e.k;
     paths[e.id] = path;
+    if (src != null) rowSrc[e.id] = src;
     switch (e.k) {
       case NStack(kids: final kids) || NIf(kids: final kids):
         for (var i = 0; i < kids.length; i++) {
-          _seedEntry(kids[i], '$path.kids[$i]', kinds, paths, slots);
+          _seedEntry(kids[i], '$path.kids[$i]', src, kinds, paths, slots, rowSrc);
         }
-      case NEach(kids: final kids):
+      case NEach(kids: final kids, src: final eachSrc):
         for (var i = 0; i < kids.length; i++) {
-          _seedEntry(kids[i], '$path.kids[$i]', kinds, paths, slots);
+          _seedEntry(kids[i], '$path.kids[$i]', eachSrc, kinds, paths, slots, rowSrc);
         }
       case NGrid(kids: final kids):
         for (var i = 0; i < kids.length; i++) {
-          _seedEntry(kids[i], '$path.kids[$i]', kinds, paths, slots);
+          _seedEntry(kids[i], '$path.kids[$i]', src, kinds, paths, slots, rowSrc);
         }
       case NScreen(kids: final kids):
         for (var i = 0; i < kids.length; i++) {
-          _seedEntry(kids[i], '$path.kids[$i]', kinds, paths, slots);
+          _seedEntry(kids[i], '$path.kids[$i]', src, kinds, paths, slots, rowSrc);
         }
       case NText(content: final c):
         slots[seat(e.id, Slot.sText)] = c;
@@ -281,6 +293,7 @@ class Eval {
       slots: slots,
       kinds: rt.kinds,
       paths: rt.paths,
+      rowSrc: rt.rowSrc,
       byCell: rt.byCell,
       order: rt.order,
       derivedFrom: rt.derivedFrom,
@@ -358,7 +371,7 @@ class Eval {
           return _retry(rt, act, row);
         }
         try {
-          return pulse(rt, _write(rt, act, row));
+          return pulse(rt, _write(rt, act, row, srcList: rt.rowSrc[nid]));
         } on _RefusalException catch (e) {
           return SRefusal(e.refusal);
         }
@@ -384,7 +397,7 @@ class Eval {
         switch (result) {
           case SOk(rt: final next):
             return SOk(next);
-          case SRefusal(refusal: final r):
+          case SRefusal(refusal: final _):
             lastResult = result;
             // In a real async scenario, wait baseDelayMs * 2^attempt here.
             // For the synchronous eval, the caller's pulse between retries
@@ -434,7 +447,8 @@ class Eval {
 
   /// Turn an action into the writes it means. Throws _RefusalException on a
   /// path-resolution failure.
-  static List<Write> _write(Rt rt, ActionData act, String? row) => switch (act) {
+  static List<Write> _write(Rt rt, ActionData act, String? row,
+      {String? srcList}) => switch (act) {
         ASet(cell: final cell, to: final to) => [Write(cell, to)],
         AToggle(path: final path) => () {
             final p = Ir.bindRow(path, row);
@@ -473,7 +487,9 @@ class Eval {
             };
             m['key'] = VStr('i$n');
             for (final f in fields) {
-              m[f.name] = _opVal(rt, f.from, list, row);
+              // A row field belongs to the repeater the press came from;
+              // only fall back to the append target for non-row presses.
+              m[f.name] = _opVal(rt, f.from, srcList ?? list, row);
             }
             items.add(VRec(m));
             final out = [
@@ -483,17 +499,25 @@ class Eval {
             // Append consumes what it read: a cell source returns to its type's
             // zero, so the field it was typed into is emptied by the same press.
             for (final f in fields) {
-              switch (f.from) {
-                case XCell(cell: final c):
-                  out.add(Write(c, Ir.zero(rt.cellTy[c]!)));
-                case XLit() || XField() || XBin() || XFn():
+              // Clear every cell the append read from — direct cells and
+              // cells wrapped in an XFn (e.g. FReadInt(draft-cell)).
+              final cells = <String>{};
+              void collect(Expr e) => switch (e) {
+                XCell(cell: final c) => cells.add(c),
+                XFn(of: final of) => collect(of),
+                XBin(left: final l, right: final r) => {collect(l), collect(r)},
+                XLit() || XField() => (),
+              };
+              collect(f.from);
+              for (final c in cells) {
+                out.add(Write(c, Ir.zero(rt.cellTy[c]!)));
               }
             }
             return out;
           }(),
         ADrop(list: final list, key: final key) => () {
             final cur = rt.cells[list]!;
-            final k = switch (_opVal(rt, key, list, row)) {
+            final k = switch (_opVal(rt, key, srcList ?? list, row)) {
               VStr(value: final s) => s,
               VInt() || VBool() || VList() || VRec() =>
                 _refuse('press.act.key', 'drop names a row by key, the operand held ${Ir.tyName(Ir.tyOf(_opVal(rt, key, list, row)))}'),

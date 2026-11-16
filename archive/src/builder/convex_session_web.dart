@@ -3,6 +3,7 @@
 // Two keys: `convex_user_id` and `convex_user_email`. Writes are synchronous
 // localStorage calls; reads return the current value or null.
 
+// ignore: deprecated_member_use
 import 'dart:html' as html;
 
 class ConvexSession {

@@ -15,7 +15,7 @@ void main() {
       final parsed = parseApp(json);
       expect(parsed, isA<PApp>(),
           reason: parsed is PRefusal
-              ? (parsed as PRefusal).refusal.msg
+              ? (parsed).refusal.msg
               : '');
 
       final pApp = parsed as PApp;

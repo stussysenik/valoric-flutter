@@ -3,6 +3,7 @@
 // The SaaS layer persists under its own key (`valoric_saas`) so it never
 // collides with the project layer's `valoric_projects` key.
 
+// ignore: deprecated_member_use
 import 'dart:html' as html;
 
 import 'saas_persistence_interface.dart';

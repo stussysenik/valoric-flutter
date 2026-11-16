@@ -238,6 +238,7 @@ class AstPrinter extends AstPrinterBase {
       s.length <= max ? s : '${s.substring(0, max - 1)}…';
 
   final _buf = StringBuffer();
+  @override
   int _depth = 0;
 
   @override

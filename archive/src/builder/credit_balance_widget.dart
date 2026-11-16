@@ -4,10 +4,6 @@
 
 import 'package:flutter/material.dart';
 
-import '../cloud/convex_client.dart';
-import '../cloud/credit_system.dart';
-import 'convex_session.dart';
-import 'transaction_history.dart';
 
 class CreditBalanceWidget extends StatelessWidget {
   final int? balance;

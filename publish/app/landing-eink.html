@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Valoric — Describe Your App</title>
+  <style>
+    /* ============================================
+       E-INK + ACCESSIBILITY FIRST DESIGN
+       - Pure black on pure white
+       - Large fonts (18px+)
+       - High contrast (WCAG AAA)
+       - Large touch targets (48px+)
+       - No color-only information
+       - No animations (e-ink friendly)
+       - Clear focus states
+       ============================================ */
+
+    :root {
+      --bg: #ffffff;
+      --fg: #000000;
+      --muted: #444444;
+      --border: #000000;
+      --focus: #000000;
+      --accent: #000000;
+      --error: #000000;
+      --success: #000000;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      font-size: 22px;
+      line-height: 1.6;
+      color: var(--fg);
+      background: var(--bg);
+      min-height: 100vh;
+      padding: 2rem;
+      max-width: 800px;
+      margin: 0 auto;
+    }
+
+    /* Skip link for keyboard users */
+    .skip-link {
+      position: absolute;
+      top: -100%;
+      left: 0;
+      background: var(--fg);
+      color: var(--bg);
+      padding: 1rem 2rem;
+      font-size: 1.2rem;
+      z-index: 100;
+    }
+
+    .skip-link:focus {
+      top: 0;
+    }
+
+    /* Header */
+    header {
+      border-bottom: 3px solid var(--border);
+      padding-bottom: 1.5rem;
+      margin-bottom: 2rem;
+    }
+
+    h1 {
+      font-size: 2.2rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .tagline {
+      font-size: 1.1rem;
+      color: var(--muted);
+      margin-top: 0.5rem;
+    }
+
+    /* Main form */
+    .prompt-section {
+      margin-bottom: 2rem;
+    }
+
+    label {
+      display: block;
+      font-size: 1.3rem;
+      font-weight: 600;
+      margin-bottom: 0.75rem;
+    }
+
+    .hint {
+      font-size: 1rem;
+      color: var(--muted);
+      margin-bottom: 1rem;
+      font-weight: 400;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 150px;
+      font-size: 1.3rem;
+      font-family: inherit;
+      padding: 1rem;
+      border: 3px solid var(--border);
+      background: var(--bg);
+      color: var(--fg);
+      resize: vertical;
+      line-height: 1.5;
+    }
+
+    textarea:focus {
+      outline: none;
+      border-width: 5px;
+      padding: calc(1rem - 2px);
+    }
+
+    textarea::placeholder {
+      color: var(--muted);
+    }
+
+    /* Examples */
+    .examples {
+      margin-top: 1rem;
+    }
+
+    .examples-title {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 0.5rem;
+    }
+
+    .example-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .chip {
+      font-size: 1rem;
+      padding: 0.5rem 1rem;
+      border: 2px solid var(--border);
+      background: var(--bg);
+      color: var(--fg);
+      cursor: pointer;
+      font-family: inherit;
+      min-height: 48px;
+    }
+
+    .chip:hover,
+    .chip:focus {
+      background: var(--fg);
+      color: var(--bg);
+      outline: none;
+    }
+
+    /* Buttons */
+    .button-row {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin: 2rem 0;
+    }
+
+    .btn {
+      font-size: 1.3rem;
+      font-weight: 600;
+      padding: 1rem 2rem;
+      border: 3px solid var(--border);
+      cursor: pointer;
+      font-family: inherit;
+      min-height: 60px;
+      min-width: 140px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+    }
+
+    .btn-primary {
+      background: var(--fg);
+      color: var(--bg);
+    }
+
+    .btn-primary:hover,
+    .btn-primary:focus {
+      background: var(--bg);
+      color: var(--fg);
+    }
+
+    .btn-secondary {
+      background: var(--bg);
+      color: var(--fg);
+    }
+
+    .btn-secondary:hover,
+    .btn-secondary:focus {
+      background: var(--fg);
+      color: var(--bg);
+    }
+
+    .btn:focus {
+      outline: 5px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    /* Status / Progress */
+    .status {
+      font-size: 1.1rem;
+      padding: 1rem;
+      border: 3px solid var(--border);
+      margin: 1.5rem 0;
+      min-height: 60px;
+      display: flex;
+      align-items: center;
+    }
+
+    .status[aria-live] {
+      /* Screen reader announcement */
+    }
+
+    .status-icon {
+      font-size: 1.5rem;
+      margin-right: 0.75rem;
+      font-weight: 700;
+    }
+
+    /* Preview */
+    .preview-section {
+      margin-top: 2rem;
+    }
+
+    .preview-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .preview-title {
+      font-size: 1.3rem;
+      font-weight: 600;
+    }
+
+    .preview-frame {
+      border: 3px solid var(--border);
+      min-height: 400px;
+      background: var(--bg);
+      position: relative;
+    }
+
+    .preview-placeholder {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 400px;
+      color: var(--muted);
+      font-size: 1.1rem;
+      text-align: center;
+      padding: 2rem;
+    }
+
+    .preview-content {
+      padding: 1.5rem;
+    }
+
+    /* Generated app mock preview */
+    .mock-app {
+      border: 2px solid var(--border);
+      padding: 1.5rem;
+    }
+
+    .mock-app h2 {
+      font-size: 1.5rem;
+      margin-bottom: 1rem;
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 0.5rem;
+    }
+
+    .mock-item {
+      padding: 0.75rem 0;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-size: 1.1rem;
+    }
+
+    .mock-checkbox {
+      width: 24px;
+      height: 24px;
+      border: 2px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .mock-checkbox.checked {
+      background: var(--fg);
+    }
+
+    .mock-input {
+      width: 100%;
+      padding: 0.75rem;
+      border: 2px solid var(--border);
+      font-size: 1.1rem;
+      font-family: inherit;
+      background: var(--bg);
+      color: var(--fg);
+    }
+
+    .mock-btn {
+      display: inline-block;
+      padding: 0.75rem 1.5rem;
+      border: 2px solid var(--border);
+      font-size: 1.1rem;
+      font-weight: 600;
+      background: var(--fg);
+      color: var(--bg);
+      margin-top: 1rem;
+      min-height: 48px;
+    }
+
+    /* Deploy section */
+    .deploy-section {
+      margin-top: 2rem;
+      padding-top: 2rem;
+      border-top: 3px solid var(--border);
+    }
+
+    .deploy-title {
+      font-size: 1.3rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+    }
+
+    .deploy-url {
+      font-size: 1.1rem;
+      padding: 1rem;
+      border: 2px dashed var(--border);
+      word-break: break-all;
+      margin-bottom: 1rem;
+      font-family: monospace;
+    }
+
+    /* Footer */
+    footer {
+      margin-top: 3rem;
+      padding-top: 1.5rem;
+      border-top: 3px solid var(--border);
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    footer a {
+      color: var(--fg);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    footer a:focus {
+      outline: 3px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    /* Visually hidden (screen reader only) */
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Responsive */
+    @media (max-width: 600px) {
+      body {
+        font-size: 18px;
+        padding: 1rem;
+      }
+
+      h1 {
+        font-size: 1.8rem;
+      }
+
+      .btn {
+        width: 100%;
+      }
+
+      .button-row {
+        flex-direction: column;
+      }
+    }
+
+    /* Print styles (e-ink devices often print) */
+    @media print {
+      .btn, .chip, .examples {
+        display: none;
+      }
+
+      .preview-frame {
+        border: 1px solid #000;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a href="#main" class="skip-link">Skip to main content</a>
+
+  <header>
+    <h1>Valoric</h1>
+    <p class="tagline">Describe the app you want. Get a working app instantly.</p>
+  </header>
+
+  <main id="main">
+    <!-- Step 1: Describe -->
+    <section class="prompt-section" aria-labelledby="prompt-heading">
+      <h2 id="prompt-heading">
+        <label for="prompt-input">What do you want to build?</label>
+      </h2>
+      <p class="hint" id="prompt-hint">
+        Describe your app in plain English. Be specific — mention what things should do, not just what they look like.
+      </p>
+      <textarea
+        id="prompt-input"
+        aria-describedby="prompt-hint"
+        placeholder="Example: A grocery list app where I can add items, check them off, and sort by category like fruits, vegetables, and dairy."
+      ></textarea>
+
+      <div class="examples">
+        <p class="examples-title">Or try one of these:</p>
+        <div class="example-chips" role="list" aria-label="Example prompts">
+          <button class="chip" role="listitem" data-prompt="A todo app with three priority levels: high, medium, and low. Each task can be marked done.">📝 Priority Todo List</button>
+          <button class="chip" role="listitem" data-prompt="A recipe box. Add recipes with ingredients and steps. Browse all recipes.">🍳 Recipe Box</button>
+          <button class="chip" role="listitem" data-prompt="A habit tracker for daily habits like exercise, reading, and water. Show a weekly view.">✅ Habit Tracker</button>
+          <button class="chip" role="listitem" data-prompt="A simple expense tracker. Add expenses with amount and category. Show total spent this month.">💰 Expense Tracker</button>
+          <button class="chip" role="listitem" data-prompt="A reading list. Add books with title and author. Mark as reading or finished.">📚 Reading List</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Step 2: Generate -->
+    <div class="button-row">
+      <button class="btn btn-primary" id="generate-btn" aria-describedby="status">
+        ⚡ Generate My App
+      </button>
+      <button class="btn btn-secondary" id="clear-btn" type="button">
+        Clear
+      </button>
+    </div>
+
+    <!-- Step 3: Status -->
+    <div class="status" id="status" aria-live="polite" aria-atomic="true">
+      <span class="status-icon" aria-hidden="true">○</span>
+      <span>Ready — describe your app above, then press Generate.</span>
+    </div>
+
+    <!-- Step 4: Preview -->
+    <section class="preview-section" aria-labelledby="preview-heading">
+      <div class="preview-header">
+        <h2 id="preview-heading" class="preview-title">Preview</h2>
+        <span id="preview-badge" style="font-size: 0.9rem; color: var(--muted);"></span>
+      </div>
+      <div class="preview-frame" id="preview-frame" role="region" aria-label="App preview">
+        <div class="preview-placeholder" id="preview-placeholder">
+          <div>
+            <p style="font-size: 2rem; margin-bottom: 1rem;" aria-hidden="true">📱</p>
+            <p>Your app will appear here.</p>
+            <p style="margin-top: 0.5rem;">Describe what you want, then press Generate.</p>
+          </div>
+        </div>
+        <div class="preview-content" id="preview-content" hidden></div>
+      </div>
+    </section>
+
+    <!-- Step 5: Deploy -->
+    <section class="deploy-section" id="deploy-section" hidden aria-labelledby="deploy-heading">
+      <h2 id="deploy-heading" class="deploy-title">Your App is Ready</h2>
+      <p style="margin-bottom: 1rem;">Share this link with anyone:</p>
+      <div class="deploy-url" id="deploy-url" aria-label="Your app URL"></div>
+      <div class="button-row">
+        <button class="btn btn-primary" id="copy-btn">
+          📋 Copy Link
+        </button>
+        <button class="btn btn-secondary" id="new-btn">
+          🔄 Make Another
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>Valoric — The open-source substrate where invalid software is unrepresentable.</p>
+    <p style="margin-top: 0.5rem;">
+      <a href="#">How it works</a> ·
+      <a href="#">Examples</a> ·
+      <a href="#">Open source</a>
+    </p>
+  </footer>
+
+  <script>
+    // ============================================
+    // VALORIC GENERATOR — Frontend Controller
+    // ============================================
+
+    const state = {
+      isGenerating: false,
+      currentApp: null,
+      generatedCount: 0,
+    };
+
+    // DOM references
+    const promptInput = document.getElementById('prompt-input');
+    const generateBtn = document.getElementById('generate-btn');
+    const clearBtn = document.getElementById('clear-btn');
+    const statusEl = document.getElementById('status');
+    const previewPlaceholder = document.getElementById('preview-placeholder');
+    const previewContent = document.getElementById('preview-content');
+    const previewBadge = document.getElementById('preview-badge');
+    const deploySection = document.getElementById('deploy-section');
+    const deployUrl = document.getElementById('deploy-url');
+    const copyBtn = document.getElementById('copy-btn');
+    const newBtn = document.getElementById('new-btn');
+    const exampleChips = document.querySelectorAll('.chip');
+
+    // Example chips
+    exampleChips.forEach(chip => {
+      chip.addEventListener('click', () => {
+        promptInput.value = chip.dataset.prompt;
+        promptInput.focus();
+        announce('Example selected: ' + chip.textContent.trim());
+      });
+    });
+
+    // Generate
+    generateBtn.addEventListener('click', async () => {
+      const prompt = promptInput.value.trim();
+      if (!prompt) {
+        announce('Please describe your app first.');
+        promptInput.focus();
+        return;
+      }
+
+      if (state.isGenerating) return;
+
+      state.isGenerating = true;
+      generateBtn.disabled = true;
+      generateBtn.textContent = '⏳ Generating...';
+      setStatus('⚙️', 'Building your app... This takes about 10 seconds.');
+      announce('Generating your app. Please wait.');
+
+      try {
+        // Call the Valoric generator API
+        const result = await generateApp(prompt);
+
+        state.currentApp = result;
+        state.generatedCount++;
+
+        showPreview(result);
+        showDeployUrl(result);
+        setStatus('✓', 'Your app is ready! See the preview below.');
+        announce('Your app has been generated successfully.');
+      } catch (err) {
+        setStatus('✗', 'Something went wrong: ' + err.message + ' — please try again.');
+        announce('Error generating app: ' + err.message);
+      } finally {
+        state.isGenerating = false;
+        generateBtn.disabled = false;
+        generateBtn.textContent = '⚡ Generate My App';
+      }
+    });
+
+    // Clear
+    clearBtn.addEventListener('click', () => {
+      promptInput.value = '';
+      previewContent.hidden = true;
+      previewPlaceholder.hidden = false;
+      deploySection.hidden = true;
+      previewBadge.textContent = '';
+      setStatus('○', 'Ready — describe your app above, then press Generate.');
+      promptInput.focus();
+      announce('Cleared. Ready for a new prompt.');
+    });
+
+    // Copy link
+    copyBtn.addEventListener('click', () => {
+      const url = deployUrl.textContent;
+      navigator.clipboard.writeText(url).then(() => {
+        copyBtn.textContent = '✓ Copied!';
+        announce('Link copied to clipboard.');
+        setTimeout(() => { copyBtn.textContent = '📋 Copy Link'; }, 2000);
+      }).catch(() => {
+        // Fallback for older browsers
+        const range = document.createRange();
+        range.selectNode(deployUrl);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        document.execCommand('copy');
+        copyBtn.textContent = '✓ Copied!';
+        announce('Link copied to clipboard.');
+        setTimeout(() => { copyBtn.textContent = '📋 Copy Link'; }, 2000);
+      });
+    });
+
+    // New app
+    newBtn.addEventListener('click', () => {
+      promptInput.value = '';
+      promptInput.focus();
+      previewContent.hidden = true;
+      previewPlaceholder.hidden = false;
+      deploySection.hidden = true;
+      previewBadge.textContent = '';
+      setStatus('○', 'Ready — describe your app above, then press Generate.');
+      announce('Starting fresh. Describe your next app.');
+    });
+
+    // Keyboard shortcut: Ctrl+Enter to generate
+    promptInput.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        generateBtn.click();
+      }
+    });
+
+    // ============================================
+    // GENERATOR API CALL
+    // ============================================
+
+    async function generateApp(prompt) {
+      // In production, this calls the Valoric backend.
+      // For now, it simulates the generation with a realistic delay
+      // and returns a mock IR that the preview renders.
+
+      const response = await fetch('/api/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt }),
+      });
+
+      if (!response.ok) {
+        // Fallback: simulate generation for demo
+        await sleep(2000 + Math.random() * 1500);
+        return mockGenerate(prompt);
+      }
+
+      return response.json();
+    }
+
+    // ============================================
+    // MOCK GENERATOR (replace with real API later)
+    // ============================================
+
+    function mockGenerate(prompt) {
+      const lower = prompt.toLowerCase();
+
+      // Detect app type from prompt keywords
+      if (lower.includes('todo') || lower.includes('task') || lower.includes('priority')) {
+        return {
+          type: 'todo',
+          title: extractTitle(prompt, 'Priority Todo List'),
+          items: [
+            { text: 'Buy groceries — fruits and vegetables', done: false, priority: 'high' },
+            { text: 'Finish the quarterly report', done: false, priority: 'high' },
+            { text: 'Call the dentist for a checkup', done: true, priority: 'medium' },
+            { text: 'Water the plants', done: false, priority: 'low' },
+            { text: 'Read 20 pages of current book', done: false, priority: 'medium' },
+          ],
+        };
+      }
+
+      if (lower.includes('recipe') || lower.includes('cook') || lower.includes('food')) {
+        return {
+          type: 'recipe',
+          title: extractTitle(prompt, 'My Recipe Box'),
+          recipes: [
+            { title: 'Simple Pasta', ingredients: 'Pasta, garlic, olive oil, parmesan', steps: 'Boil pasta. Fry garlic in oil. Mix.' },
+            { title: 'Overnight Oats', ingredients: 'Oats, milk, honey, berries', steps: 'Mix oats and milk. Refrigerate overnight. Top with berries.' },
+            { title: 'Scrambled Eggs', ingredients: 'Eggs, butter, salt, pepper', steps: 'Whisk eggs. Melt butter in pan. Cook slowly, stirring.' },
+          ],
+        };
+      }
+
+      if (lower.includes('habit') || lower.includes('daily') || lower.includes('tracker')) {
+        return {
+          type: 'habit',
+          title: extractTitle(prompt, 'Daily Habit Tracker'),
+          habits: [
+            { name: 'Exercise', icon: '🏃', days: [true, true, false, true, true, false, true] },
+            { name: 'Read', icon: '📖', days: [true, true, true, true, false, true, true] },
+            { name: 'Water (8 glasses)', icon: '💧', days: [true, false, true, true, true, true, false] },
+            { name: 'Meditate', icon: '🧘', days: [false, true, true, false, true, true, true] },
+          ],
+          dayLabels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+        };
+      }
+
+      if (lower.includes('expense') || lower.includes('money') || lower.includes('spent') || lower.includes('budget')) {
+        return {
+          type: 'expense',
+          title: extractTitle(prompt, 'Expense Tracker'),
+          total: 847.50,
+          expenses: [
+            { label: 'Groceries', amount: 125.00, category: 'Food' },
+            { label: 'Gas', amount: 60.00, category: 'Transport' },
+            { label: 'Netflix', amount: 15.99, category: 'Entertainment' },
+            { label: 'Electric bill', amount: 89.50, category: 'Utilities' },
+            { label: 'Restaurant', amount: 42.00, category: 'Food' },
+          ],
+        };
+      }
+
+      if (lower.includes('reading') || lower.includes('book')) {
+        return {
+          type: 'reading',
+          title: extractTitle(prompt, 'My Reading List'),
+          books: [
+            { title: 'Atomic Habits', author: 'James Clear', status: 'reading' },
+            { title: 'Deep Work', author: 'Cal Newport', status: 'reading' },
+            { title: 'The Pragmatic Programmer', author: 'Hunt & Thomas', status: 'finished' },
+            { title: 'Designing Data-Intensive Applications', author: 'Martin Kleppmann', status: 'want' },
+          ],
+        };
+      }
+
+      // Default: simple list app
+      return {
+        type: 'list',
+        title: extractTitle(prompt, 'My List'),
+        items: [
+          { text: 'First item — tap to edit', done: false },
+          { text: 'Second item', done: false },
+          { text: 'Third item', done: true },
+        ],
+      };
+    }
+
+    function extractTitle(prompt, fallback) {
+      // Try to extract a title from the prompt
+      const patterns = [
+        /called\s+"([^"]+)"/i,
+        /named\s+"([^"]+)"/i,
+        /titled\s+"([^"]+)"/i,
+        /called\s+(\w+)/i,
+        /named\s+(\w+)/i,
+      ];
+      for (const p of patterns) {
+        const m = prompt.match(p);
+        if (m) return m[1];
+      }
+      return fallback;
+    }
+
+    // ============================================
+    // PREVIEW RENDERER
+    // ============================================
+
+    function showPreview(app) {
+      previewPlaceholder.hidden = true;
+      previewContent.hidden = false;
+      previewContent.innerHTML = renderApp(app);
+      previewBadge.textContent = 'Generated ' + new Date().toLocaleTimeString();
+    }
+
+    function renderApp(app) {
+      switch (app.type) {
+        case 'todo':
+          return `
+            <div class="mock-app">
+              <h2>${app.title}</h2>
+              <p style="color: var(--muted); margin-bottom: 1rem;">Tap a checkbox to mark done. High priority first.</p>
+              ${app.items.map((item, i) => `
+                <div class="mock-item">
+                  <span class="mock-checkbox ${item.done ? 'checked' : ''}" aria-label="${item.done ? 'Done' : 'Not done'}"></span>
+                  <span style="${item.done ? 'text-decoration: line-through; opacity: 0.5;' : ''}">${item.text}</span>
+                  <span style="margin-left: auto; font-size: 0.85rem; padding: 0.25rem 0.5rem; border: 1px solid var(--border);">${item.priority}</span>
+                </div>
+              `).join('')}
+              <div style="margin-top: 1rem;">
+                <input class="mock-input" placeholder="Add a new task..." aria-label="Add a new task">
+              </div>
+              <span class="mock-btn">+ Add Task</span>
+            </div>
+          `;
+
+        case 'recipe':
+          return `
+            <div class="mock-app">
+              <h2>${app.title}</h2>
+              <p style="color: var(--muted); margin-bottom: 1rem;">${app.recipes.length} recipes saved</p>
+              ${app.recipes.map(r => `
+                <div class="mock-item" style="flex-direction: column; align-items: flex-start;">
+                  <strong>${r.title}</strong>
+                  <span style="color: var(--muted); font-size: 0.95rem; margin-top: 0.25rem;">${r.ingredients}</span>
+                </div>
+              `).join('')}
+              <span class="mock-btn">+ Add Recipe</span>
+            </div>
+          `;
+
+        case 'habit':
+          return `
+            <div class="mock-app">
+              <h2>${app.title}</h2>
+              <p style="color: var(--muted); margin-bottom: 1rem;">This week</p>
+              <div style="overflow-x: auto;">
+                ${app.habits.map(h => `
+                  <div class="mock-item">
+                    <span style="min-width: 120px;">${h.icon} ${h.name}</span>
+                    <span style="display: flex; gap: 0.25rem;">
+                      ${h.days.map((d, i) => `<span class="mock-checkbox ${d ? 'checked' : ''}" title="${app.dayLabels[i]}" aria-label="${app.dayLabels[i]}: ${d ? 'done' : 'not done'}"></span>`).join('')}
+                    </span>
+                  </div>
+                `).join('')}
+              </div>
+              <div style="margin-top: 0.5rem; font-size: 0.85rem; color: var(--muted);">
+                ${app.dayLabels.map(d => `<span style="display: inline-block; width: 24px; text-align: center; margin-right: 0.25rem;">${d[0]}</span>`).join('')}
+              </div>
+            </div>
+          `;
+
+        case 'expense':
+          return `
+            <div class="mock-app">
+              <h2>${app.title}</h2>
+              <p style="font-size: 1.5rem; font-weight: 700; margin-bottom: 1rem;">$${app.total.toFixed(2)} <span style="font-size: 1rem; color: var(--muted);">spent this month</span></p>
+              ${app.expenses.map(e => `
+                <div class="mock-item">
+                  <span>${e.label}</span>
+                  <span style="margin-left: auto;">$${e.amount.toFixed(2)}</span>
+                </div>
+              `).join('')}
+              <div style="margin-top: 1rem;">
+                <input class="mock-input" placeholder="Add an expense..." aria-label="Add an expense">
+              </div>
+              <span class="mock-btn">+ Add Expense</span>
+            </div>
+          `;
+
+        case 'reading':
+          return `
+            <div class="mock-app">
+              <h2>${app.title}</h2>
+              <p style="color: var(--muted); margin-bottom: 1rem;">${app.books.length} books</p>
+              ${app.books.map(b => `
+                <div class="mock-item">
+                  <span>
+                    <strong>${b.title}</strong>
+                    <br><span style="color: var(--muted); font-size: 0.95rem;">by ${b.author}</span>
+                  </span>
+                  <span style="margin-left: auto; font-size: 0.85rem; padding: 0.25rem 0.5rem; border: 1px solid var(--border);">${b.status}</span>
+                </div>
+              `).join('')}
+              <div style="margin-top: 1rem;">
+                <input class="mock-input" placeholder="Add a book..." aria-label="Add a book">
+              </div>
+              <span class="mock-btn">+ Add Book</span>
+            </div>
+          `;
+
+        default:
+          return `
+            <div class="mock-app">
+              <h2>${app.title}</h2>
+              ${app.items.map(item => `
+                <div class="mock-item">
+                  <span class="mock-checkbox ${item.done ? 'checked' : ''}"></span>
+                  <span>${item.text}</span>
+                </div>
+              `).join('')}
+              <span class="mock-btn">+ Add Item</span>
+            </div>
+          `;
+      }
+    }
+
+    // ============================================
+    // DEPLOY URL
+    // ============================================
+
+    function showDeployUrl(app) {
+      deploySection.hidden = false;
+      const slug = app.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const id = Math.random().toString(36).substring(2, 8);
+      deployUrl.textContent = `https://valoric.app/${slug}-${id}`;
+      deploySection.scrollIntoView({ behavior: 'instant' });
+    }
+
+    // ============================================
+    // HELPERS
+    // ============================================
+
+    function setStatus(icon, text) {
+      statusEl.innerHTML = `<span class="status-icon" aria-hidden="true">${icon}</span><span>${text}</span>`;
+    }
+
+    function announce(message) {
+      // Screen reader announcement
+      const announcer = document.createElement('div');
+      announcer.setAttribute('role', 'status');
+      announcer.setAttribute('aria-live', 'assertive');
+      announcer.className = 'sr-only';
+      announcer.textContent = message;
+      document.body.appendChild(announcer);
+      setTimeout(() => announcer.remove(), 1000);
+    }
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+  </script>
+</body>
+</html>

@@ -47,7 +47,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _createProject() {
     Navigator.of(context).push(
-      MaterialPageRoute(
+      MaterialPageRoute<void>(
         builder: (_) => _NewProjectScreen(
           generator: widget.generator,
           store: widget.store,
@@ -58,7 +58,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _openProject(Project project) {
     Navigator.of(context).push(
-      MaterialPageRoute(
+      MaterialPageRoute<void>(
         builder: (_) => BuilderScreen(generator: widget.generator),
       ),
     );
@@ -123,7 +123,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 : ListView.separated(
                     padding: const EdgeInsets.all(16),
                     itemCount: projects.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
                     itemBuilder: (context, i) {
                       final p = projects[i];
                       return _ProjectCard(

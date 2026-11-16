@@ -74,7 +74,7 @@ class WebEmit {
     final issues = <String>[];
     final rt = Eval.init(app);
     final doc = Eval.fold(rt, {});
-    final root = ChildEntry(doc.root.id, "0", doc.root.k, style: doc.root.style);
+    final root = ChildEntry(doc.root.id, '0', doc.root.k, style: doc.root.style);
     _verifyContrast(root, rt, doc, issues);
     _verifyHierarchy(root, rt, doc, issues);
     return issues;
@@ -266,7 +266,7 @@ $js
         final children =
             kids.map((e) => _emitEntry(e, rt, doc, scopeKey)).join('\n');
         final alignCss = style.align != null ? 'align-items:${_flexAlign(style.align!)};' : '';
-        return '<div data-node="$sid" class="stack stack-$dir" style="gap:${gapPx}px;${alignCss}${_styleToCss(style)}">\n$children\n</div>';
+        return '<div data-node="$sid" class="stack stack-$dir" style="gap:${gapPx}px;$alignCss${_styleToCss(style)}">\n$children\n</div>';
       case NText(content: final c):
         return '<p data-node="$sid" class="text" style="${_styleToCss(style)}">$c</p>';
       case NButton(label: final l, act: _):
@@ -294,7 +294,7 @@ $js
         final children =
             kids.map((e) => _emitEntry(e, rt, doc, scopeKey)).join('\n');
         final alignCss = style.align != null ? 'align-items:${_gridAlign(style.align!)};' : '';
-        return '<div data-node="$sid" class="grid" style="grid-template-columns:repeat($n,1fr);gap:${gapPx}px;${alignCss}${_styleToCss(style)}">\n$children\n</div>';
+        return '<div data-node="$sid" class="grid" style="grid-template-columns:repeat($n,1fr);gap:${gapPx}px;$alignCss${_styleToCss(style)}">\n$children\n</div>';
       case NScreen(at: final at, kids: final kids):
         return _emitScreen(at, kids, rt, doc, sid, scopeKey);
       case NIf(predicate: final pred, kids: final kids):
@@ -422,10 +422,10 @@ $js
     buf.writeln('    case"append":');
     buf.writeln('      if(Array.isArray(state[act.list])){');
     buf.writeln('        const rec={key:"i"+(state[act.seq]||0)};');
-    buf.writeln('        (act.fields||[]).forEach(f=>{rec[f.name]=state[f.fromCell]||\"\";});');
+    buf.writeln('        (act.fields||[]).forEach(f=>{rec[f.name]=state[f.fromCell]||"";});');
     buf.writeln('        state[act.list].push(rec);');
     buf.writeln('        state[act.seq]=(state[act.seq]||0)+1;');
-    buf.writeln('        (act.fields||[]).forEach(f=>{if(f.fromCell)state[f.fromCell]=\"\";});');
+    buf.writeln('        (act.fields||[]).forEach(f=>{if(f.fromCell)state[f.fromCell]="";});');
     buf.writeln('      }');
     buf.writeln('      break;');
     buf.writeln('    case"drop":');
@@ -459,9 +459,9 @@ $js
 
   static String _appToJson(App app) {
     final buf = StringBuffer();
-    buf.write('{\"cells\":[');
-    buf.write(app.cells.map((c) => '{\"id\":\"${c.id}\"}').join(','));
-    buf.write('],\"root\":');
+    buf.write('{"cells":[');
+    buf.write(app.cells.map((c) => '{"id":"${c.id}"}').join(','));
+    buf.write('],"root":');
     buf.write(_nodeToJson(app.root));
     buf.write('}');
     return buf.toString();
@@ -469,7 +469,7 @@ $js
 
   static String _nodeToJson(Node n) {
     final buf = StringBuffer();
-    buf.write('{\"id\":\"${n.id}\",\"style\":\"${_escapeJs(_styleToCss(n.style))}\",\"k\":');
+    buf.write('{"id":"${n.id}","style":"${_escapeJs(_styleToCss(n.style))}","k":');
     buf.write(_kindToJson(n.k));
     buf.write('}');
     return buf.toString();
@@ -478,39 +478,39 @@ $js
   static String _kindToJson(NodeKind k) {
     return switch (k) {
       NStack(dir: final d, gap: _, kids: final kids) =>
-        '{\"t\":\"stack\",\"dir\":\"${d == Dir.dh ? 'h' : 'v'}\",\"kids\":[${kids.map(_childToJson).join(',')}]}',
-      NText(content: final c) => '{\"t\":\"text\",\"content\":\"${_escapeJs(c)}\"}',
-      NButton(label: final l, act: _) => '{\"t\":\"button\",\"label\":\"${_escapeJs(l)}\"}',
+        '{"t":"stack","dir":"${d == Dir.dh ? 'h' : 'v'}","kids":[${kids.map(_childToJson).join(',')}]}',
+      NText(content: final c) => '{"t":"text","content":"${_escapeJs(c)}"}',
+      NButton(label: final l, act: _) => '{"t":"button","label":"${_escapeJs(l)}"}',
       NInput(cell: final cell, placeholder: final p) =>
-        '{\"t\":\"input\",\"cell\":\"$cell\",\"placeholder\":\"${_escapeJs(p)}\"}',
-      NEach(src: final src, kids: final kids, offset: final off, limit: final lim) =>
-        '{\"t\":\"each\",\"src\":\"$src\",\"kids\":[${kids.map(_childToJson).join(',')}]}',
-      NImg(src: _, alt: final a) => '{\"t\":\"img\",\"alt\":\"${_escapeJs(a)}\"}',
+        '{"t":"input","cell":"$cell","placeholder":"${_escapeJs(p)}"}',
+      NEach(src: final src, kids: final kids, offset: final _, limit: final _) =>
+        '{"t":"each","src":"$src","kids":[${kids.map(_childToJson).join(',')}]}',
+      NImg(src: _, alt: final a) => '{"t":"img","alt":"${_escapeJs(a)}"}',
       NGrid(cols: final c, gap: _, kids: final kids) =>
-        '{\"t\":\"grid\",\"cols\":${_colsToInt(c)},\"kids\":[${kids.map(_childToJson).join(',')}]}',
+        '{"t":"grid","cols":${_colsToInt(c)},"kids":[${kids.map(_childToJson).join(',')}]}',
       NScreen(at: final at, kids: final kids) =>
-        '{\"t\":\"screen\",\"at\":\"$at\",\"kids\":[${kids.map(_childToJson).join(',')}]}',
+        '{"t":"screen","at":"$at","kids":[${kids.map(_childToJson).join(',')}]}',
       NPath(:final cmds) =>
-        '{\"t\":\"path\",\"cmds\":[${cmds.map(_cmdToJson).join(',')}]}',
+        '{"t":"path","cmds":[${cmds.map(_cmdToJson).join(',')}]}',
       NIf(predicate: final pred, kids: final kids) =>
-        '{\"t\":\"if\",\"predicate\":\"$pred\",\"kids\":[${kids.map(_childToJson).join(',')}]}',
+        '{"t":"if","predicate":"$pred","kids":[${kids.map(_childToJson).join(',')}]}',
     };
   }
 
   static String _cmdToJson(PathCmd c) => switch (c) {
-        PMoveTo(x: final x, y: final y) => '{\"t\":\"M\",\"x\":$x,\"y\":$y}',
-        PLineTo(x: final x, y: final y) => '{\"t\":\"L\",\"x\":$x,\"y\":$y}',
+        PMoveTo(x: final x, y: final y) => '{"t":"M","x":$x,"y":$y}',
+        PLineTo(x: final x, y: final y) => '{"t":"L","x":$x,"y":$y}',
         PCurveTo(x1: final x1, y1: final y1, x2: final x2, y2: final y2, x: final x, y: final y) =>
-          '{\"t\":\"C\",\"x1\":$x1,\"y1\":$y1,\"x2\":$x2,\"y2\":$y2,\"x\":$x,\"y\":$y}',
+          '{"t":"C","x1":$x1,"y1":$y1,"x2":$x2,"y2":$y2,"x":$x,"y":$y}',
         PQuadTo(x1: final x1, y1: final y1, x: final x, y: final y) =>
-          '{\"t\":\"Q\",\"x1\":$x1,\"y1\":$y1,\"x\":$x,\"y\":$y}',
+          '{"t":"Q","x1":$x1,"y1":$y1,"x":$x,"y":$y}',
         PNurbs(pts: final pts, degree: final degree, knots: final knots) =>
-          '{\"t\":\"N\",\"pts\":[${pts.join(',')}],\"degree\":$degree,\"knots\":[${knots.join(',')}]}',
-        PClose() => '{\"t\":\"Z\"}',
+          '{"t":"N","pts":[${pts.join(',')}],"degree":$degree,"knots":[${knots.join(',')}]}',
+        PClose() => '{"t":"Z"}',
       };
 
   static String _childToJson(ChildEntry e) =>
-      '{\"id\":\"${e.id}\",\"style\":\"${_escapeJs(_styleToCss(e.style))}\",\"k\":${_kindToJson(e.k)}}';
+      '{"id":"${e.id}","style":"${_escapeJs(_styleToCss(e.style))}","k":${_kindToJson(e.k)}}';
   static int _resolveWindowInt(Rt rt, Expr? expr, int defaultValue) {
     if (expr == null) return defaultValue;
     final val = Ir.eval(
@@ -521,10 +521,12 @@ $js
     };
   }
 
+  // ignore: unused_element
   static String _exprToJson(Expr e) => switch (e) {
         XCell(cell: final c) => '{"cell":"$c"}',
         XLit(value: VInt(value: final i)) => '{"lit":$i}',
-        XLit(value: VStr(value: final s)) => '{"lit":"$_escapeJs(s)"}',
+        // ignore: unused_local_variable
+        XLit(value: VStr(value: final v)) => '{"lit":"$_escapeJs(v)"}',
         XLit(value: VBool(value: final b)) => '{"lit":${b.toString()}}',
         XField(name: final f) => '{"field":"$f"}',
         XBin(op: final op, left: final l, right: final r) =>

@@ -170,7 +170,9 @@ class _PackageTile extends StatelessWidget {
             children: [
               Radio<bool>(
                 value: true,
+                // ignore: deprecated_member_use
                 groupValue: selected ? true : null,
+                // ignore: deprecated_member_use
                 onChanged: (_) => onTap(),
               ),
               Expanded(

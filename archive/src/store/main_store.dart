@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'dart:html' as html;
 
 import 'package:flutter/material.dart';
@@ -372,6 +373,7 @@ class _StorePageState extends State<StorePage> {
     // Trigger download.
     final blob = html.Blob([htmlOutput], 'text/html');
     final url = html.Url.createObjectUrlFromBlob(blob);
+    // ignore: unused_local_variable
     final anchor = html.document.createElement('a') as html.AnchorElement
       ..href = url
       ..download = 'valoric-app.html'

@@ -15,27 +15,27 @@ import 'package:valoric/src/semantics/semantic_tree.dart';
 /// router). The semantic projection must map each to its role.
 NodeKind _richBody(String prefix) {
   return NStack(Dir.dh, SpaceRank.groupPad, [
-    ChildEntry('${prefix}-heading', 'a', const NText('Welcome'), role: Role.rHead),
-    ChildEntry('${prefix}-sub', 'b', const NText('A subheading'), role: Role.rSub),
-    ChildEntry('${prefix}-body', 'c', const NText('Some body text'), role: Role.rBody),
-    ChildEntry('${prefix}-note', 'd', const NText('A note'), role: Role.rNote),
-    ChildEntry('${prefix}-inp', 'e', const NInput('draft', 'Type…')),
-    ChildEntry('${prefix}-img', 'f', const NImg('x', 'photo')),
-    ChildEntry('${prefix}-path', 'g', const NPath([PMoveTo(0, 0), PLineTo(1, 1)])),
-    ChildEntry('${prefix}-list', 'h', NEach('items', [
-      ChildEntry('${prefix}-row', 'a', const NText('row'), role: Role.rItem),
+    ChildEntry('$prefix-heading', 'a', const NText('Welcome'), role: Role.rHead),
+    ChildEntry('$prefix-sub', 'b', const NText('A subheading'), role: Role.rSub),
+    ChildEntry('$prefix-body', 'c', const NText('Some body text'), role: Role.rBody),
+    ChildEntry('$prefix-note', 'd', const NText('A note'), role: Role.rNote),
+    ChildEntry('$prefix-inp', 'e', const NInput('draft', 'Type…')),
+    ChildEntry('$prefix-img', 'f', const NImg('x', 'photo')),
+    ChildEntry('$prefix-path', 'g', const NPath([PMoveTo(0, 0), PLineTo(1, 1)])),
+    ChildEntry('$prefix-list', 'h', NEach('items', [
+      ChildEntry('$prefix-row', 'a', const NText('row'), role: Role.rItem),
     ])),
-    ChildEntry('${prefix}-grid', 'i', NGrid(Cols.c3, SpaceRank.micro, [
-      ChildEntry('${prefix}-card', 'a', const NText('card')),
+    ChildEntry('$prefix-grid', 'i', NGrid(Cols.c3, SpaceRank.micro, [
+      ChildEntry('$prefix-card', 'a', const NText('card')),
     ])),
     ChildEntry(
         // A navigational button: ASet into the router cell names the target screen.
-        '${prefix}-go',
+        '$prefix-go',
         'j',
         const NButton('Settings', ASet('view', VStr('settings'))),
         role: Role.rNav),
-    ChildEntry('${prefix}-val', 'k', const NText('42'), role: Role.rVal),
-    ChildEntry('${prefix}-media', 'l', const NImg('y', 'hero'), role: Role.rMedia),
+    ChildEntry('$prefix-val', 'k', const NText('42'), role: Role.rVal),
+    ChildEntry('$prefix-media', 'l', const NImg('y', 'hero'), role: Role.rMedia),
   ]);
 }
 

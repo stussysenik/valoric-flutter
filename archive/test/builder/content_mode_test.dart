@@ -39,12 +39,12 @@ String? _firstText(NodeKind k) => switch (k) {
     };
 
 void main() {
-  Future<PApp> _landing() async {
+  Future<PApp> landing() async {
     final json = await const MockGenerator().generate(Prompt('a landing page'));
     return parseApp(json.json) as PApp;
   }
 
-  Widget _preview(
+  Widget preview(
     PApp app, {
     required bool contentEdit,
     Map<String, String>? overrides,
@@ -64,25 +64,25 @@ void main() {
 
   testWidgets('content mode turns text nodes into editable fields',
       (tester) async {
-    final app = await _landing();
+    final app = await landing();
 
     // OFF: the landing page renders its hero as static text, no text fields.
-    await tester.pumpWidget(_preview(app, contentEdit: false));
+    await tester.pumpWidget(preview(app, contentEdit: false));
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsNothing);
 
     // ON: text nodes become inline editable fields.
-    await tester.pumpWidget(_preview(app, contentEdit: true));
+    await tester.pumpWidget(preview(app, contentEdit: true));
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsWidgets);
   });
 
   testWidgets('editing a text node routes the override back to the scope',
       (tester) async {
-    final app = await _landing();
+    final app = await landing();
     final edits = <String, String>{};
 
-    await tester.pumpWidget(_preview(
+    await tester.pumpWidget(preview(
       app,
       contentEdit: true,
       onChanged: (id, text) => edits[id] = text,
@@ -105,7 +105,7 @@ void main() {
 
   testWidgets('the override seed shows through the editable field',
       (tester) async {
-    final app = await _landing();
+    final app = await landing();
     const seeded = 'Seeded override';
 
     // Find any text node's id up front (depth-first walk of the IR), then pump
@@ -113,7 +113,7 @@ void main() {
     final id = _firstTextId(app.app.root.k);
     expect(id, isNotNull);
 
-    await tester.pumpWidget(_preview(
+    await tester.pumpWidget(preview(
       app,
       contentEdit: true,
       overrides: {id!: seeded},

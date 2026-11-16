@@ -25,7 +25,7 @@ Parsed parseApp(String bytes) {
   try {
     doc = Canonical.parse(bytes);
   } on CanonicalError catch (e) {
-    return PRefusal(_fromCanonical(e.msg));
+    return PRefusal(_fromCanonical(e.toString()));
   }
   try {
     return PApp(_graph(_app(doc)));
@@ -495,6 +495,16 @@ Expr _readExpr(JsonValue? v, String path, [int d = 0]) {
             _str(o['on'], '\$path.on'),
             _readExpr(o['to'], '\$path.to', d + 1),
           )),
+          _readExpr(o['of'], '\$path.of', d + 1),
+        );
+      }
+      if (name == 'sum') {
+        // sum carries a payload (the int field to total), same `on`-keyed
+        // parameter convention as filter. Gate 2 validates the field exists
+        // and holds an int (checkFn's FSum rule).
+        _keys(o, path, ['fn', 'of', 'on']);
+        return XFn(
+          FSum(_str(o['on'], '\$path.on')),
           _readExpr(o['of'], '\$path.of', d + 1),
         );
       }

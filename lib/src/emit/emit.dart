@@ -298,14 +298,16 @@ class Emit {
     final children = kids.map((e) => node(rt, Node(e.id, e.k, style: e.style, role: e.role), step)).toList();
     final gap = _gap(g, cfg);
     final axis = d == Dir.dh ? Axis.horizontal : Axis.vertical;
+    // Horizontal stacks use a Row (not SingleChildScrollView) so that
+    // TextField children receive bounded width. Each child is wrapped in
+    // Flexible so inputs expand to fill while buttons size to content.
     final content = axis == Axis.vertical
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: _gapBetween(children, gap))
-        : SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
-            child: Row(children: _gapBetween(children, gap)),
+        : Row(
+            children: _gapBetween(
+                children.map((c) => Flexible(child: c)).toList(), gap),
           );
     final hasSurface = style.bg != null || style.radius != null || style.border != null || style.shadow != null;
 
@@ -506,7 +508,7 @@ class Emit {
         fontSize: _fontSize(bs, cfg),
         letterSpacing: _letterSpacing(bs));
 
-    final VoidCallback onPressed = () => step(DevPressed(id, label), Eval.press(rt, id));
+    void onPressed() => step(DevPressed(id, label), Eval.press(rt, id));
     final padH = 18.0 * cfg.paddingScale;
     final padV = 12.0 * cfg.paddingScale;
 
@@ -1024,6 +1026,7 @@ class _AnimatedScreenState extends State<_AnimatedScreen>
   late final AnimationController _c;
   late final Animation<double> _opacity;
   late final Animation<Offset> _offset;
+  // ignore: unused_field
   String _prevScreenId = '';
 
   @override

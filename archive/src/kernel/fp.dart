@@ -108,7 +108,7 @@ class Morphism<A, B> {
       Morphism((a) => Result.tryCatch(() => _fn(a)));
 
   /// Identity morphism.
-  static Morphism<A, id<A>() => Morphism((a) => a);
+  Morphism<A, id<A>() => Morphism((a) => a);
 }
 
 /// Functor<F> — structure-preserving map.

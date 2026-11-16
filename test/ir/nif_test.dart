@@ -18,7 +18,7 @@ void main() {
       final parsed = parseApp(json);
       expect(parsed, isA<PApp>(),
           reason: parsed is PRefusal
-              ? (parsed as PRefusal).refusal.msg
+              ? (parsed).refusal.msg
               : '');
       final app = (parsed as PApp).app;
       final root = app.root.k;
@@ -57,7 +57,7 @@ void main() {
       final parsed = parseApp(json);
       expect(parsed, isA<PApp>(),
           reason: parsed is PRefusal
-              ? (parsed as PRefusal).refusal.msg
+              ? (parsed).refusal.msg
               : '');
       final app = (parsed as PApp).app;
       final stack = app.root.k as NStack;

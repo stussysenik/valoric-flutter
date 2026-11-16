@@ -14,12 +14,10 @@
 import 'dart:convert';
 import 'dart:io';
 
-import '../ai/enhanced_mock_generator.dart';
 import '../ai/generator.dart';
 import '../ai/system_prompt.dart';
 import '../emit/dart_code_gen.dart';
 import '../emit/web_emit.dart';
-import '../eval/eval.dart';
 import '../ir/ir.dart' hide Path;
 import '../ir/parse.dart';
 import 'mcp_protocol.dart';
@@ -93,7 +91,7 @@ class ValoricMcpServer {
     return RpcResponse(id, result: {
       'protocolVersion': '2024-11-05',
       'capabilities': {
-        'tools': {},
+        'tools': <String, Object?>{},
       },
       'serverInfo': {
         'name': 'valoric-mcp',
@@ -252,12 +250,9 @@ class ValoricMcpServer {
     final lines = prompt.split('\n');
     final buf = StringBuffer();
     var inSection = false;
-    String? currentHeading;
-
     for (final line in lines) {
       if (line.startsWith('## ')) {
         if (inSection) break; // hit the next section — stop
-        currentHeading = line;
         if (line.toLowerCase().contains(topic)) {
           inSection = true;
           buf.writeln(line);

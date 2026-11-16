@@ -2,6 +2,7 @@
 // via an anchor click. Only imported on web targets (see project_export.dart);
 // the VM gets project_export_stub.dart instead.
 
+// ignore: deprecated_member_use
 import 'dart:html' as html;
 import 'dart:typed_data';
 

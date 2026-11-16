@@ -21,7 +21,6 @@ class TemplateGallery extends StatelessWidget {
     final fg = BuilderTheme.fgOf(context);
     final fgMuted = BuilderTheme.fgMutedOf(context);
     final fgFaint = BuilderTheme.fgFaintOf(context);
-    final border = BuilderTheme.borderOf(context);
     final panelRaised = BuilderTheme.panelRaisedOf(context);
 
     return Dialog(
@@ -69,7 +68,7 @@ class TemplateGallery extends StatelessWidget {
                         template: t,
                         onSelect: () {
                           Navigator.pop(context);
-                          onSelect(t.name, t.irJson, t.appBuilder?.call());
+                          onSelect(t.name, t.prompt, t.appBuilder());
                         },
                       ),
                   ],

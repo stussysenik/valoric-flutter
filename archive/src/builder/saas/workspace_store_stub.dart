@@ -34,6 +34,7 @@ class SaasWorkspaceStore {
     return null;
   }
 
+  // ignore: unused_element
   Organization? _findOrg(String id) {
     for (final o in _organizations) {
       if (o.id == id) return o;

@@ -29,7 +29,7 @@ void main() {
     binding.platformDispatcher.views.first.resetDevicePixelRatio;
   });
 
-  Widget _appWithStore(SaasWorkspaceStore store) {
+  Widget appWithStore(SaasWorkspaceStore store) {
     return MaterialApp(
       home: RootScaffold(
         saasStore: store,
@@ -41,7 +41,7 @@ void main() {
 
   // A finder for text that lives inside the preview canvas — avoids collisions
   // with same-label widgets elsewhere (e.g. the sidebar "Settings" nav item).
-  Finder _inCanvas(String text) => find.descendant(
+  Finder inCanvas(String text) => find.descendant(
         of: find.byType(PreviewCanvas),
         matching: find.text(text),
       );
@@ -50,7 +50,7 @@ void main() {
     testWidgets('unsigned user sees the builder editor on first load',
         (tester) async {
       final store = SaasWorkspaceStore();
-      await tester.pumpWidget(_appWithStore(store));
+      await tester.pumpWidget(appWithStore(store));
       await tester.pumpAndSettle();
 
       // The editor's top bar shows "Drag" and "Advanced" mode chips
@@ -67,7 +67,7 @@ void main() {
         (tester) async {
       final store = SaasWorkspaceStore();
       store.signIn(email: 'ada@example.com', name: 'Ada');
-      await tester.pumpWidget(_appWithStore(store));
+      await tester.pumpWidget(appWithStore(store));
       await tester.pumpAndSettle();
 
       // Still the editor, not the dashboard
@@ -84,7 +84,7 @@ void main() {
   group('Marketing is a destination, not the entry point', () {
     testWidgets('marketing is reachable from the sidebar', (tester) async {
       final store = SaasWorkspaceStore();
-      await tester.pumpWidget(_appWithStore(store));
+      await tester.pumpWidget(appWithStore(store));
       await tester.pumpAndSettle();
 
       // Default is the editor — switch to Advanced to see the preview canvas
@@ -107,7 +107,7 @@ void main() {
     testWidgets('template gallery shows 8 templates on first run',
         (tester) async {
       final store = SaasWorkspaceStore();
-      await tester.pumpWidget(_appWithStore(store));
+      await tester.pumpWidget(appWithStore(store));
       await tester.pumpAndSettle();
 
       // Switch to Advanced to see the preview canvas + template gallery
@@ -117,20 +117,20 @@ void main() {
       // The template grid renders the 8 spec templates. Scope each name
       // to PreviewCanvas so they don't collide with sidebar nav items
       // (e.g. the "Settings" destination in the sidebar).
-      expect(_inCanvas('Analytics Dashboard'), findsOneWidget);
-      expect(_inCanvas('Todo List'), findsOneWidget);
-      expect(_inCanvas('Messaging'), findsOneWidget);
-      expect(_inCanvas('Product Store'), findsOneWidget);
-      expect(_inCanvas('Landing Page'), findsOneWidget);
-      expect(_inCanvas('Settings'), findsOneWidget);
-      expect(_inCanvas('Portfolio'), findsOneWidget);
-      expect(_inCanvas('Blog'), findsOneWidget);
+      expect(inCanvas('Analytics Dashboard'), findsOneWidget);
+      expect(inCanvas('Todo List'), findsOneWidget);
+      expect(inCanvas('Messaging'), findsOneWidget);
+      expect(inCanvas('Product Store'), findsOneWidget);
+      expect(inCanvas('Landing Page'), findsOneWidget);
+      expect(inCanvas('Settings'), findsOneWidget);
+      expect(inCanvas('Portfolio'), findsOneWidget);
+      expect(inCanvas('Blog'), findsOneWidget);
     });
 
     testWidgets('tapping a template fills the prompt and generates',
         (tester) async {
       final store = SaasWorkspaceStore();
-      await tester.pumpWidget(_appWithStore(store));
+      await tester.pumpWidget(appWithStore(store));
       await tester.pumpAndSettle();
 
       // Switch to Advanced to expose the prompt rail
@@ -139,7 +139,7 @@ void main() {
 
       // Tap the "Messaging" template card (scoped to PreviewCanvas so
       // the tap lands on the template card, not a same-label elsewhere).
-      await tester.tap(_inCanvas('Messaging'));
+      await tester.tap(inCanvas('Messaging'));
       await tester.pumpAndSettle();
 
       // The prompt rail's TextField (inside the ChatAIPanel) now holds
@@ -191,7 +191,7 @@ void main() {
 
     testWidgets('recent strip is hidden when no prior projects', (tester) async {
       final store = SaasWorkspaceStore();
-      await tester.pumpWidget(_appWithStore(store));
+      await tester.pumpWidget(appWithStore(store));
       await tester.pumpAndSettle();
 
       // Switch to Advanced to see the preview canvas
@@ -208,7 +208,7 @@ void main() {
   group('Header carries project switcher + marketing link', () {
     testWidgets('project switcher is in the header', (tester) async {
       final store = SaasWorkspaceStore();
-      await tester.pumpWidget(_appWithStore(store));
+      await tester.pumpWidget(appWithStore(store));
       await tester.pumpAndSettle();
 
       // Header shows "New project" (the default switcher label)

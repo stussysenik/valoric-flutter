@@ -26,7 +26,7 @@ void main() {
     binding.platformDispatcher.views.first.resetDevicePixelRatio;
   });
 
-  Widget _harness(GenerationStatus status, PApp? parsed, String? refusal) {
+  Widget harness(GenerationStatus status, PApp? parsed, String? refusal) {
     return MaterialApp(
       home: Scaffold(
         body: PreviewCanvas(
@@ -43,7 +43,7 @@ void main() {
   testWidgets('loading stage shows while generating with no document',
       (tester) async {
     await tester.pumpWidget(
-        _harness(GenerationStatus.generating, null, null));
+        harness(GenerationStatus.generating, null, null));
     await tester.pump();
 
     expect(find.text('Generating…'), findsOneWidget);
@@ -51,7 +51,7 @@ void main() {
 
   testWidgets('before any document there is no AnimatedSwitcher yet',
       (tester) async {
-    await tester.pumpWidget(_harness(GenerationStatus.idle, null, null));
+    await tester.pumpWidget(harness(GenerationStatus.idle, null, null));
 
     // The empty state is a paper panel inviting a prompt, not a blank slate.
     expect(find.textContaining('command center'), findsOneWidget);
@@ -63,14 +63,14 @@ void main() {
     final json = await const MockGenerator().generate(Prompt('a landing page'));
     final parsedApp = parseApp(json.json) as PApp;
 
-    await tester.pumpWidget(_harness(GenerationStatus.ready, parsedApp, null));
+    await tester.pumpWidget(harness(GenerationStatus.ready, parsedApp, null));
     await tester.pumpAndSettle();
 
     expect(find.byType(AnimatedSwitcher), findsOneWidget);
 
     // Mid-regenerate the switcher shows the loading stage.
     await tester.pumpWidget(
-        _harness(GenerationStatus.generating, parsedApp, null));
+        harness(GenerationStatus.generating, parsedApp, null));
     await tester.pump();
 
     expect(find.byType(AnimatedSwitcher), findsOneWidget);
@@ -79,7 +79,7 @@ void main() {
 
   testWidgets('empty state shows template grid with 8 templates',
       (tester) async {
-    await tester.pumpWidget(_harness(GenerationStatus.idle, null, null));
+    await tester.pumpWidget(harness(GenerationStatus.idle, null, null));
     await tester.pumpAndSettle();
 
     // Template grid section label.
@@ -156,7 +156,7 @@ void main() {
   });
 
   testWidgets('recent-projects strip hidden when no projects', (tester) async {
-    await tester.pumpWidget(_harness(GenerationStatus.idle, null, null));
+    await tester.pumpWidget(harness(GenerationStatus.idle, null, null));
     await tester.pumpAndSettle();
 
     // RECENT label should not appear.

@@ -26,12 +26,10 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 
 import '../ai/generator.dart';
 import '../eval/eval.dart';
 import '../ir/ir.dart';
-import '../ir/parse.dart';
 import 'app_theme.dart';
 import 'mini_builder.dart';
 import 'motion.dart';
@@ -397,7 +395,6 @@ class _NavLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = BuilderTheme.fgOf(context);
     final fgMuted = BuilderTheme.fgMutedOf(context);
     final accent = BuilderTheme.accent;
     return Material(
@@ -860,7 +857,6 @@ class _ShowcaseSection extends StatelessWidget {
     final fg = BuilderTheme.fgOf(context);
     final fgMuted = BuilderTheme.fgMutedOf(context);
     final border = BuilderTheme.borderOf(context);
-    final panelRaised = BuilderTheme.panelRaisedOf(context);
 
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 80, horizontal: 32),
@@ -925,11 +921,9 @@ class _ShowcaseCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fg = BuilderTheme.fgOf(context);
-    final fgMuted = BuilderTheme.fgMutedOf(context);
     final fgFaint = BuilderTheme.fgFaintOf(context);
     final border = BuilderTheme.borderOf(context);
     final panelRaised = BuilderTheme.panelRaisedOf(context);
-    final accent = BuilderTheme.accent;
 
     return SpringPress(
       onTap: () => _openShowcase(context),
@@ -1045,20 +1039,14 @@ class _ShowcaseDialogState extends State<_ShowcaseDialog> {
     }
 
     try {
-      final App? built = template.appBuilder?.call();
-      final parsed = built != null ? PApp(built) : parseApp(template.irJson);
-      switch (parsed) {
-        case PApp(app: final app):
-          final rt = Eval.init(app);
-          if (mounted) {
-            setState(() {
-              _status = GenerationStatus.ready;
-              _parsed = PApp(app);
-              _rt = rt;
-            });
-          }
-        case PRefusal():
-          if (mounted) setState(() => _status = GenerationStatus.error);
+      final app = template.appBuilder();
+      final rt = Eval.init(app);
+      if (mounted) {
+        setState(() {
+          _status = GenerationStatus.ready;
+          _parsed = PApp(app);
+          _rt = rt;
+        });
       }
     } catch (_) {
       if (mounted) setState(() => _status = GenerationStatus.error);
@@ -1552,7 +1540,6 @@ class _TestimonialsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fg = BuilderTheme.fgOf(context);
-    final fgMuted = BuilderTheme.fgMutedOf(context);
     final fgFaint = BuilderTheme.fgFaintOf(context);
     final border = BuilderTheme.borderOf(context);
     final panelRaised = BuilderTheme.panelRaisedOf(context);
@@ -1682,8 +1669,6 @@ class _FaqSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fg = BuilderTheme.fgOf(context);
-    final fgMuted = BuilderTheme.fgMutedOf(context);
-    final border = BuilderTheme.borderOf(context);
 
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 80, horizontal: 32),
@@ -1875,7 +1860,6 @@ class _FooterSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fg = BuilderTheme.fgOf(context);
-    final fgMuted = BuilderTheme.fgMutedOf(context);
     final fgFaint = BuilderTheme.fgFaintOf(context);
     final border = BuilderTheme.borderOf(context);
     final accent = BuilderTheme.accent;

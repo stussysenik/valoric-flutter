@@ -80,11 +80,9 @@ class ComponentLibraryPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = BuilderTheme.fgOf(context);
     final fgMuted = BuilderTheme.fgMutedOf(context);
     final fgFaint = BuilderTheme.fgFaintOf(context);
     final border = BuilderTheme.borderOf(context);
-    final panelRaised = BuilderTheme.panelRaisedOf(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -138,7 +136,6 @@ class _ComponentTile extends StatelessWidget {
     final fg = BuilderTheme.fgOf(context);
     final fgMuted = BuilderTheme.fgMutedOf(context);
     final border = BuilderTheme.borderOf(context);
-    final panelRaised = BuilderTheme.panelRaisedOf(context);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),

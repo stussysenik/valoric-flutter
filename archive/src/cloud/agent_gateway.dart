@@ -16,8 +16,6 @@ import 'dart:math';
 
 import '../mcp/mcp_protocol.dart';
 import '../mcp/valoric_mcp_server.dart';
-import '../ai/enhanced_mock_generator.dart';
-import '../ai/generator.dart';
 import 'credit_system.dart';
 
 /// An API key — the credential that grants access to Valoric's agent infra.

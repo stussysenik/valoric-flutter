@@ -200,6 +200,15 @@ class FFilter extends Fn {
   const FFilter(this.pred);
 }
 
+class FSum extends Fn {
+  final String field;
+  const FSum(this.field);
+}
+
+class FIsEmpty extends Fn {
+  const FIsEmpty();
+}
+
 // payload carries its own type: a mismatched Val is unrepresentable
 sealed class Val {
   const Val();
@@ -208,27 +217,75 @@ sealed class Val {
 class VInt extends Val {
   final int value;
   const VInt(this.value);
+
+  @override
+  bool operator ==(Object other) => other is VInt && value == other.value;
+
+  @override
+  int get hashCode => value.hashCode;
 }
 
 class VStr extends Val {
   final String value;
   const VStr(this.value);
+
+  @override
+  bool operator ==(Object other) => other is VStr && value == other.value;
+
+  @override
+  int get hashCode => value.hashCode;
 }
 
 class VBool extends Val {
   final bool value;
   const VBool(this.value);
+
+  @override
+  bool operator ==(Object other) => other is VBool && value == other.value;
+
+  @override
+  int get hashCode => value.hashCode;
 }
 
 class VList extends Val {
   final Ty of;
   final List<Val> items;
   const VList(this.of, this.items);
+
+  @override
+  bool operator ==(Object other) =>
+      other is VList && of == other.of && _listEquals(items, other.items);
+
+  @override
+  int get hashCode => Object.hash(of, Object.hashAll(items));
 }
 
 class VRec extends Val {
   final Map<String, Val> fields;
   const VRec(this.fields);
+
+  @override
+  bool operator ==(Object other) =>
+      other is VRec && _mapEquals(fields, other.fields);
+
+  @override
+  int get hashCode => Object.hashAll(fields.entries.map((e) => Object.hash(e.key, e.value)));
+}
+
+bool _listEquals<T>(List<T> a, List<T> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
+bool _mapEquals<K, V>(Map<K, V> a, Map<K, V> b) {
+  if (a.length != b.length) return false;
+  for (final key in a.keys) {
+    if (!b.containsKey(key) || a[key] != b[key]) return false;
+  }
+  return true;
 }
 
 class Path {
@@ -716,6 +773,21 @@ class Ir {
             },
           },
         },
+        FSum(:final field) => switch (elemFields(inn)) {
+          null => const CRefusal('sum wants a list of records source'),
+          final fs => switch (fieldTy(fs, field)) {
+            null => CRefusal(
+                'sum "$field" is absent, the record carries ${fieldNames(fs)}'),
+            final t => Ir.eqTy(t, const TInt())
+                ? const COk(TInt())
+                : CRefusal('sum "$field" is ${tyName(t)}, sum wants an int field'),
+          },
+        },
+        FIsEmpty() => switch (inn) {
+          TList() => const COk(TBool()),
+          TInt() || TStr() || TBool() || TRec() =>
+            const CRefusal('is-empty wants a list source'),
+        },
       };
 
   static Checked wants(Fn f, Ty t) =>
@@ -733,6 +805,7 @@ class Ir {
         (FShowBool(), VBool(value: final b)) => VStr(b ? 'true' : 'false'),
         (FReadInt(), VStr(value: final s)) => VInt(readInt(s)),
         (FCount(), VList(items: final items)) => VInt(items.length),
+        (FIsEmpty(), VList(items: final items)) => VBool(items.isEmpty),
         (FSort(field: final field, dir: final dir), VList(of: final of, items: final items)) =>
           VList(of, sortItems(items, field, dir)),
         (FProject(field: final field), VList(of: TRec(fields: final fs), items: final items)) =>
@@ -742,6 +815,8 @@ class Ir {
             final t => VList(
                 t, [for (final it in items) fieldOf(it, field) ?? zero(t)]),
           },
+        (FSum(field: final field), VList(of: TRec(), items: final items)) => VInt(
+            items.fold<int>(0, (acc, it) => acc + ((fieldOf(it, field) as VInt?)?.value ?? 0))),
         (FIdStr() ||
                 FUpper() ||
                 FShowInt() ||
@@ -749,7 +824,9 @@ class Ir {
                 FReadInt() ||
                 FCount() ||
                 FSort() ||
-                FProject(),
+                FProject() ||
+                FSum() ||
+                FIsEmpty(),
             _) =>
           throw 'gate 2 admitted an ill-typed edge: ${fnName(f)} on ${tyName(tyOf(v))}',
         (FFilter(), _) => throw 'gate 2 admitted ${fnName(f)} into a slot',
@@ -775,7 +852,9 @@ class Ir {
     return clamp(neg ? -n : n);
   }
 
+  // ignore: constant_identifier_names
   static const int INT_MAX = 2147483647;
+  // ignore: constant_identifier_names
   static const int INT_MIN = -2147483647 - 1;
 
   // Arithmetic is computed in double and clamped here: a 31x31-bit product is
@@ -1217,6 +1296,8 @@ class Ir {
         FProject() => 'project',
         FSort() => 'sort',
         FFilter() => 'filter',
+        FSum() => 'sum',
+        FIsEmpty() => 'is-empty',
       };
 
   static String slotName(Slot s) => switch (s) {
@@ -1266,6 +1347,7 @@ class Ir {
         'show-bool' => const FShowBool(),
         'read-int' => const FReadInt(),
         'count' => const FCount(),
+        'is-empty' => const FIsEmpty(),
         _ => null,
       };
 
@@ -1343,8 +1425,10 @@ class Ir {
   static const List<Ty> tys = [TInt(), TStr(), TBool()];
 
   // Depth bound: composite constructors on a root-to-leaf path.
+  // ignore: constant_identifier_names
   static const int MAX_DEPTH = 4;
   // The same shape of bound for an expression, counted over XBin and XFn only.
+  // ignore: constant_identifier_names
   static const int MAX_EXPR = 8;
   // The λs a document can name: one word each, so readFn round-trips them.
   static const List<Fn> fns = [
@@ -1354,6 +1438,7 @@ class Ir {
     FShowBool(),
     FReadInt(),
     FCount(),
+    FIsEmpty(),
   ];
   static const List<Bin> bins = [Bin.bAdd, Bin.bSub, Bin.bMul, Bin.bDiv, Bin.bMod];
   static const List<Slot> slots = [Slot.sText, Slot.sLabel];

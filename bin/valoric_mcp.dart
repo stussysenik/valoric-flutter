@@ -16,7 +16,6 @@
 // export_dart, get_ir_schema. It uses the offline mock generator by default;
 // pass --cerebras-key to use the live LLM.
 
-import 'dart:io';
 
 import 'package:valoric/src/ai/cerebras_generator.dart';
 import 'package:valoric/src/ai/enhanced_mock_generator.dart';

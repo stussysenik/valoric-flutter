@@ -7,6 +7,7 @@
 // Works with raw JSON strings — knows nothing about the Project model.
 // ProjectStore owns serialization.
 
+// ignore: deprecated_member_use
 import 'dart:html' as html;
 
 import 'persistence_interface.dart';

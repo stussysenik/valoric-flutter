@@ -26,8 +26,6 @@
 // Output is a Map<String, String> (relative path → file contents). The builder
 // zips this and offers it as a download.
 
-import 'package:flutter/material.dart' hide Align;
-
 import '../ai/composition_rules.dart';
 import '../ir/ir.dart';
 import '../scale/style.dart';
@@ -96,8 +94,8 @@ class ProjectEmitter {
     buf.writeln('version: 0.1.0');
     buf.writeln();
     buf.writeln('environment:');
-    buf.writeln("  sdk: ^3.9.0");
-    buf.writeln("  flutter: ^3.41.0");
+    buf.writeln('  sdk: ^3.9.0');
+    buf.writeln('  flutter: ^3.41.0');
     buf.writeln();
     buf.writeln('dependencies:');
     buf.writeln('  flutter:');
@@ -141,11 +139,11 @@ class ProjectEmitter {
     final s = n.style;
     switch (n.k) {
       case NStack(dir: final d, gap: final g, kids: final kids):
-        final axis = d == Dir.dh ? 'Axis.horizontal' : 'Axis.vertical';
+        final axis = d == Dir.dh ? 'horizontal' : 'vertical';
         final gapPx = _gapToPx(g);
         final children = kids.map((e) => _nodeToWidget(Node(e.id, e.k, style: e.style, role: e.role))).join(', ');
         final hasSurface = s.bg != null || s.radius != null || s.border != null || s.shadow != null;
-        final content = (axis == Axis.vertical)
+        final content = (axis == 'vertical')
             ? 'Column(crossAxisAlignment: CrossAxisAlignment.start, children: _gapBetween([$children], $gapPx))'
             : 'SingleChildScrollView(scrollDirection: Axis.horizontal, clipBehavior: Clip.none, child: Row(children: _gapBetween([$children], $gapPx)))';
         if (hasSurface) {
@@ -166,7 +164,7 @@ class ProjectEmitter {
             : s.border != null
                 ? "OutlinedButton(onPressed: () {}, child: Text('${_escapeDart(l)}'))"
                 : "TextButton(onPressed: () {}, child: Text('${_escapeDart(l)}'))";
-      case NInput(cell: final cell, placeholder: final p):
+      case NInput(cell: final _, placeholder: final p):
         return "TextField(decoration: InputDecoration(hintText: '${_escapeDart(p)}', border: OutlineInputBorder(borderRadius: BorderRadius.circular(${_radiusToPx(s.radius ?? Radius.RaM)}))))";
       case NGrid(cols: final c, gap: final g, kids: final kids):
         final n = switch (c) { Cols.c2 => 2, Cols.c3 => 3, Cols.c4 => 4, Cols.c6 => 6 };
@@ -177,14 +175,14 @@ class ProjectEmitter {
         return src.startsWith('http')
             ? "ClipRRect(borderRadius: BorderRadius.circular(${_radiusToPx(s.radius ?? Radius.RaM)}), child: Image.network('${_escapeDart(src)}', height: 160, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _imgPlaceholder('${_escapeDart(a)}')))"
             : "_imgPlaceholder('${_escapeDart(a)}')";
-      case NEach(src: final src, kids: final kids):
+      case NEach(src: final _, kids: final _):
         return 'const SizedBox.shrink() /* Each requires runtime data */';
-      case NScreen(at: final at, kids: final kids):
+      case NScreen(at: final _, kids: final kids):
         final children = kids.map((e) => _nodeToWidget(Node(e.id, e.k, style: e.style, role: e.role))).join(', ');
         return 'Column(crossAxisAlignment: CrossAxisAlignment.start, children: [$children])';
-      case NPath(:final cmds):
+      case NPath():
         return 'const SizedBox(width: 100, height: 100)';
-      case NIf(predicate: final pred, kids: final kids):
+      case NIf(:final kids):
         final children = kids.map((e) => _nodeToWidget(Node(e.id, e.k, style: e.style, role: e.role))).join(', ');
         return 'Column(crossAxisAlignment: CrossAxisAlignment.start, children: [$children])';
     }
@@ -333,7 +331,7 @@ class ProjectEmitter {
 
   void _emitModels(Architecture? arch) {
     final models = <DataModel>{};
-    for (final f in arch?.patterns ?? []) {
+    for (final _ in arch?.patterns ?? []) {
       // patterns don't carry models directly; we derive from features.
     }
     // Derive models from list cells in the IR.
@@ -351,14 +349,14 @@ class ProjectEmitter {
         }
         buf.writeln();
         buf.writeln('  const $modelName({');
-        buf.writeln("    required this.key,");
+        buf.writeln('    required this.key,');
         for (final f in fields) {
           final req = _isNullable(f.ty) ? '' : 'required ';
-          buf.writeln("    ${req}this.${f.name},");
+          buf.writeln('    ${req}this.${f.name},');
         }
         buf.writeln('  });');
         buf.writeln();
-        buf.writeln("  factory $modelName.fromJson(Map<String, dynamic> json) => $modelName(");
+        buf.writeln('  factory $modelName.fromJson(Map<String, dynamic> json) => $modelName(');
         buf.writeln("    key: json['key'] as String,");
         for (final f in fields) {
           buf.writeln("    ${f.name}: json['${f.name}'] as ${_dartType(f.ty)},");

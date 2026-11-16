@@ -10,14 +10,14 @@
 
 import 'dart:io';
 
-import '../lib/src/ai/enhanced_mock_generator.dart';
-import '../lib/src/ai/generator.dart';
-import '../lib/src/emit/web_emit.dart';
-import '../lib/src/emit/dart_code_gen.dart';
-import '../lib/src/eval/eval.dart';
-import '../lib/src/ir/parse.dart';
-import '../lib/src/ir/ir.dart';
-import '../lib/src/products/one_pager.dart';
+import 'package:valoric/src/ai/enhanced_mock_generator.dart';
+import 'package:valoric/src/ai/generator.dart';
+import 'package:valoric/src/emit/web_emit.dart';
+import 'package:valoric/src/emit/dart_code_gen.dart';
+import 'package:valoric/src/eval/eval.dart';
+import 'package:valoric/src/ir/parse.dart';
+import 'package:valoric/src/ir/ir.dart';
+import 'package:valoric/src/products/one_pager.dart';
 
 /// Run the TUI. Returns 0 on success, 1 on failure.
 Future<int> main() async {
@@ -95,7 +95,7 @@ Map<Section, String> _collectPrompts() {
       Section.footer => '📎 Footer',
     };
 
-    _print('$label');
+    _print(label);
     _print('  ${section.description}');
     _stdout.write('  Description: ');
     final input = _readLine()?.trim();

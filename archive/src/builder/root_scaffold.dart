@@ -38,11 +38,16 @@ class RootScaffold extends StatefulWidget {
   final ProjectStore projectStore;
   final Generator generator;
 
+  /// Prompt carried in from a landing-page deep link (/app/?prompt=...);
+  /// seeds the builder's prompt rail on first open.
+  final String? initialPrompt;
+
   const RootScaffold({
     super.key,
     required this.saasStore,
     required this.projectStore,
     required this.generator,
+    this.initialPrompt,
   });
 
   @override
@@ -52,6 +57,11 @@ class RootScaffold extends StatefulWidget {
 class _RootScaffoldState extends State<RootScaffold> {
   NavDestination _destination = NavDestination.generate;
   String? _currentProjectId;
+
+  /// The deep-linked prompt from the landing page. Consumed by the builder
+  /// until a real project is opened; then that project's own prompt wins.
+  String? get _initialPrompt =>
+      _currentProjectId == null ? widget.initialPrompt : null;
 
   @override
   void initState() {
@@ -137,6 +147,7 @@ class _RootScaffoldState extends State<RootScaffold> {
           key: ValueKey('builder_${_currentProjectId ?? 'empty'}'),
           generator: widget.generator,
           initialRawJson: project?.rawJson,
+          initialPrompt: project?.prompt ?? _initialPrompt,
           projectStore: widget.projectStore,
         );
       case NavDestination.history:

@@ -42,6 +42,14 @@ class ValoricApp extends StatelessWidget {
     };
     final gen = resolveGenerator(cerebrasKey: cerebrasKey.isEmpty ? null : cerebrasKey);
 
+    // Deep-link handoff from the landing page: /app/?prompt=... seeds the
+    // prompt rail so a visitor's intent survives the click-through.
+    final initialPrompt = switch (Uri.base) {
+      final uri when uri.scheme == 'http' || uri.scheme == 'https' =>
+        uri.queryParameters['prompt'],
+      _ => null,
+    };
+
     return MaterialApp(
       title: 'Valoric',
       debugShowCheckedModeBanner: false,

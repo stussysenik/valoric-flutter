@@ -23,12 +23,12 @@ void main() {
     binding.platformDispatcher.views.first.resetDevicePixelRatio;
   });
 
-  Widget _canvas() => const MaterialApp(
+  Widget canvas() => const MaterialApp(
         home: Scaffold(body: DragCanvas()),
       );
 
   // Drag the palette tile with [label] onto the canvas drop zone.
-  Future<void> _drop(WidgetTester tester, String label) async {
+  Future<void> drop(WidgetTester tester, String label) async {
     final tile = find.text(label);
     expect(tile, findsOneWidget);
     final drag = await tester.startGesture(tester.getCenter(tile));
@@ -42,7 +42,7 @@ void main() {
 
   testWidgets('empty stage shows real copy, not a fake success',
       (tester) async {
-    await tester.pumpWidget(_canvas());
+    await tester.pumpWidget(canvas());
     await tester.pumpAndSettle();
 
     expect(find.text('Build by dragging'), findsOneWidget);
@@ -53,10 +53,10 @@ void main() {
   });
 
   testWidgets('dropping a component renders the live app', (tester) async {
-    await tester.pumpWidget(_canvas());
+    await tester.pumpWidget(canvas());
     await tester.pumpAndSettle();
 
-    await _drop(tester, 'Text');
+    await drop(tester, 'Text');
 
     // The dropped text node's content is now in the live preview.
     expect(find.text('Your text here'), findsOneWidget);
@@ -65,10 +65,10 @@ void main() {
   });
 
   testWidgets('dropped IR is valid — parses without refusal', (tester) async {
-    await tester.pumpWidget(_canvas());
+    await tester.pumpWidget(canvas());
     await tester.pumpAndSettle();
 
-    await _drop(tester, 'Button');
+    await drop(tester, 'Button');
 
     // "Button" appears twice: once in the palette tile (size 12) and once
     // rendered by the emit target in the live preview (size 14). Two proves
@@ -79,12 +79,12 @@ void main() {
   });
 
   testWidgets('repeated drops never collide on id', (tester) async {
-    await tester.pumpWidget(_canvas());
+    await tester.pumpWidget(canvas());
     await tester.pumpAndSettle();
 
-    await _drop(tester, 'Text');
-    await _drop(tester, 'Button');
-    await _drop(tester, 'Image');
+    await drop(tester, 'Text');
+    await drop(tester, 'Button');
+    await drop(tester, 'Image');
 
     // Distinct nodes rendered — no drop was lost to an id collision. "Button"
     // is twice (palette tile + preview); the others are preview-only.

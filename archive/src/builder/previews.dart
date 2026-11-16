@@ -10,7 +10,6 @@ import 'package:flutter/widget_previews.dart';
 import '../ai/composition_engine.dart';
 import '../emit/emit.dart';
 import '../ir/ir.dart';
-import '../scale/style.dart';
 import 'app_theme.dart';
 import 'showcase_screen.dart';
 

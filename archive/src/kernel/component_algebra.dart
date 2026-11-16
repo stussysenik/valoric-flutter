@@ -235,13 +235,13 @@ class IrNode {
   factory IrNode.stack(List<IrNode> kids, {Dir dir = Dir.dv, SpaceRank gap = SpaceRank.within}) =>
       IrNode._('stack_${_id++}', NStack(dir, gap, [
         for (var i = 0; i < kids.length; i++)
-          ChildEntry('${kids[i].id}', _pos(i), kids[i].k, role: kids[i].role),
+          ChildEntry(kids[i].id, _pos(i), kids[i].k, role: kids[i].role),
       ]));
 
   factory IrNode.grid(List<IrNode> kids, {Cols cols = Cols.c3, SpaceRank gap = SpaceRank.between}) =>
       IrNode._('grid_${_id++}', NGrid(cols, gap, [
         for (var i = 0; i < kids.length; i++)
-          ChildEntry('${kids[i].id}', _pos(i), kids[i].k, role: kids[i].role),
+          ChildEntry(kids[i].id, _pos(i), kids[i].k, role: kids[i].role),
       ]));
 
   factory IrNode.scroll(IrNode child) =>
@@ -259,7 +259,7 @@ class IrNode {
   factory IrNode.each(String dataCellId, List<IrNode> template) =>
       IrNode._('each_${_id++}', NEach(dataCellId, [
         for (var i = 0; i < template.length; i++)
-          ChildEntry('${template[i].id}', _pos(i), template[i].k, role: template[i].role),
+          ChildEntry(template[i].id, _pos(i), template[i].k, role: template[i].role),
       ]));
 
   factory IrNode.form(List<IrNode> inputs, IrNode submit) =>

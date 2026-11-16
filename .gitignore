@@ -51,3 +51,6 @@ app.*.map.json
 .vercel
 
 .env.local
+
+# ralph loop marker
+.ralph-complete

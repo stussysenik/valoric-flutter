@@ -1,3 +1,4 @@
+// ignore_for_file: constant_identifier_names
 // Style data surface — the struct the IR carries on every node and child, plus
 // the small enums its fields name. The style ALGEBRA (token tables, composition,
 // cssOf, refusal rendering) lives in scale.dart; this file is the reading/writing

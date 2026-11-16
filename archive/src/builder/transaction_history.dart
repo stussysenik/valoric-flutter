@@ -301,7 +301,6 @@ class _FilterPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = BuilderTheme.fgOf(context);
     final fgMuted = BuilderTheme.fgMutedOf(context);
     final accent = BuilderTheme.accentOf(context);
     final border = BuilderTheme.borderOf(context);

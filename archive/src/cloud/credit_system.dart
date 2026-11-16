@@ -18,7 +18,6 @@
 //   - Pro: 500 credits for $39
 //   - Team: 2000 credits for $149
 
-import 'dart:convert';
 import 'dart:io';
 
 /// A credit transaction — the only unit of change in the ledger.
@@ -54,7 +53,7 @@ class Transaction {
         at: DateTime.parse(json['at'] as String),
         amount: json['amount'] as int,
         reason: json['reason'] as String,
-        meta: (json['meta'] as Map<String, Object?>) ?? const {},
+        meta: (json['meta'] as Map<String, Object?>?) ?? const {},
       );
 }
 

@@ -1,15 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:valoric/src/builder/templates.dart';
-import 'package:valoric/src/ir/parse.dart';
 import 'package:valoric/src/ir/ir.dart';
 
 void main() {
   group('Editorial templates', () {
     test('reading-list template builds and has real content', () {
       final template = templateGallery.firstWhere((t) => t.id == 'reading-list');
-      final app = template.appBuilder?.call();
-      expect(app, isNotNull);
-      final a = app!;
+      final app = template.appBuilder();
+      final a = app;
 
       // Must have cells for view + books.
       expect(a.cells.length, 2);
@@ -36,9 +34,8 @@ void main() {
 
     test('product-catalog template builds and has real content', () {
       final template = templateGallery.firstWhere((t) => t.id == 'product-catalog');
-      final app = template.appBuilder?.call();
-      expect(app, isNotNull);
-      final a = app!;
+      final app = template.appBuilder();
+      final a = app;
 
       // Has a view cell.
       expect(a.cells.length, 1);
@@ -82,7 +79,7 @@ void main() {
 
     test('reading-list uses the full Style algebra on cards', () {
       final template = templateGallery.firstWhere((t) => t.id == 'reading-list');
-      final a = template.appBuilder!.call();
+      final a = template.appBuilder();
 
       // Walk to the grid's first card.
       final rootStack = (a.root.k as NStack);
@@ -103,7 +100,7 @@ void main() {
 
     test('product-catalog hero uses a dark surface with ink-heavy bg', () {
       final template = templateGallery.firstWhere((t) => t.id == 'product-catalog');
-      final a = template.appBuilder!.call();
+      final a = template.appBuilder();
 
       final rootStack = (a.root.k as NStack);
       final hero = (rootStack.kids.first.k as NStack);

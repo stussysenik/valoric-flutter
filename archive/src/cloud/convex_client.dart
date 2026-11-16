@@ -92,7 +92,7 @@ class ConvexClient {
     final result = await mutation('credits:burn', {
       'userId': userId,
       'operation': operation,
-      if (meta != null) 'meta': meta,
+      'meta': ?meta,
     });
     return Map<String, dynamic>.from(result as Map);
   }
@@ -138,7 +138,7 @@ class ConvexClient {
     final result = await mutation('orgs:create', {
       'userId': userId,
       'name': name,
-      if (slug != null) 'slug': slug,
+      'slug': ?slug,
     });
     return result as String;
   }

@@ -3,7 +3,6 @@
 // logic: `presences = fold(events)` must hold, the simulator must emit a
 // steady stream of in-bounds cursor moves, and the SSE codec must round-trip.
 
-import 'dart:async';
 
 import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter_test/flutter_test.dart';

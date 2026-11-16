@@ -46,7 +46,7 @@ void main() {
 
   // Drag mode is the default surface; the prompt rail lives in Advanced mode.
   // Switch into Advanced before exercising the generate/refusal paths.
-  Future<void> _enableAdvanced(WidgetTester tester) async {
+  Future<void> enableAdvanced(WidgetTester tester) async {
     await tester.tap(find.text('Advanced'));
     await tester.pumpAndSettle();
   }
@@ -58,7 +58,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await _enableAdvanced(tester);
+    await enableAdvanced(tester);
 
     // Enter a prompt in the chat input and tap the send button.
     await tester.enterText(find.byType(TextField), 'a landing page');
@@ -81,7 +81,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await _enableAdvanced(tester);
+    await enableAdvanced(tester);
 
     // The empty state shows template cards — one per document type.
     expect(find.text('Analytics Dashboard'), findsOneWidget);
@@ -110,7 +110,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await _enableAdvanced(tester);
+    await enableAdvanced(tester);
 
     await tester.enterText(
         find.byType(TextField), 'a multi-step onboarding wizard');
@@ -139,7 +139,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await _enableAdvanced(tester);
+    await enableAdvanced(tester);
 
     await tester.enterText(find.byType(TextField), 'anything');
     await tester.tap(find.byIcon(Icons.arrow_upward_rounded));

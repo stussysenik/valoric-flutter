@@ -26,7 +26,7 @@ void main() {
     binding.platformDispatcher.views.first.resetDevicePixelRatio;
   });
 
-  Widget _appWithStore(SaasWorkspaceStore store) {
+  Widget appWithStore(SaasWorkspaceStore store) {
     return MaterialApp(
       home: RootScaffold(
         saasStore: store,
@@ -39,7 +39,7 @@ void main() {
   testWidgets('default: sidebar + header visible, editor is default content',
       (tester) async {
     final store = SaasWorkspaceStore();
-    await tester.pumpWidget(_appWithStore(store));
+    await tester.pumpWidget(appWithStore(store));
     await tester.pumpAndSettle();
 
     expect(find.text('EXPLORE'), findsOneWidget);
@@ -55,7 +55,7 @@ void main() {
   testWidgets('default: sign-in button opens sign-in dialog',
       (tester) async {
     final store = SaasWorkspaceStore();
-    await tester.pumpWidget(_appWithStore(store));
+    await tester.pumpWidget(appWithStore(store));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Sign in'));
@@ -67,7 +67,7 @@ void main() {
 
   testWidgets('sidebar destinations switch content', (tester) async {
     final store = SaasWorkspaceStore();
-    await tester.pumpWidget(_appWithStore(store));
+    await tester.pumpWidget(appWithStore(store));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Store'));
@@ -86,7 +86,7 @@ void main() {
   testWidgets('marketing destination shows marketing scaffold',
       (tester) async {
     final store = SaasWorkspaceStore();
-    await tester.pumpWidget(_appWithStore(store));
+    await tester.pumpWidget(appWithStore(store));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Home'));
@@ -99,7 +99,7 @@ void main() {
   testWidgets('marketing: Start building switches to the editor',
       (tester) async {
     final store = SaasWorkspaceStore();
-    await tester.pumpWidget(_appWithStore(store));
+    await tester.pumpWidget(appWithStore(store));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Home'));
@@ -115,7 +115,7 @@ void main() {
   testWidgets('header: product name link returns to editor',
       (tester) async {
     final store = SaasWorkspaceStore();
-    await tester.pumpWidget(_appWithStore(store));
+    await tester.pumpWidget(appWithStore(store));
     await tester.pumpAndSettle();
 
     // Go to settings
@@ -132,7 +132,7 @@ void main() {
   testWidgets('signed-out: sign-in then sign-out keeps workspace',
       (tester) async {
     final store = SaasWorkspaceStore();
-    await tester.pumpWidget(_appWithStore(store));
+    await tester.pumpWidget(appWithStore(store));
     await tester.pumpAndSettle();
 
     // Sign in via header dialog — scope fields to the dialog so the builder's

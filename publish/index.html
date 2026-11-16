@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Valoric — Describe your app. Get a real Flutter codebase.</title>
+  <meta name="description" content="Prompt to production Flutter. Valoric compiles natural language into a typed IR document, renders it live, and exports a standalone Flutter project. Open-source kernel where invalid software is unrepresentable.">
+  <meta property="og:title" content="Valoric — Describe your app. Get a real Flutter codebase.">
+  <meta property="og:description" content="Prompt → typed IR document → live preview → exportable Flutter project. The open-source kernel where invalid software is unrepresentable.">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="landing.css">
+</head>
+<body>
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       NAV
+       ═══════════════════════════════════════════════════════════════ -->
+  <nav class="nav" id="nav">
+    <div class="nav__inner">
+      <a href="#" class="nav__brand">
+        <span class="nav__logo" aria-hidden="true"></span>
+        <span class="nav__name">Valoric</span>
+        <span class="nav__version">v0.1.0</span>
+      </a>
+      <div class="nav__links">
+        <a href="#usage" class="nav__link">Usage</a>
+        <a href="#examples" class="nav__link">Examples</a>
+        <a href="#options" class="nav__link">Pricing</a>
+        <a href="#faq" class="nav__link">FAQ</a>
+      </div>
+      <div class="nav__actions">
+        <a href="/app/" class="btn btn--primary btn--sm">Launch builder</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       NAME — what it is, one synopsis, the one interaction
+       ═══════════════════════════════════════════════════════════════ -->
+  <section class="hero" id="name">
+    <div class="hero__inner">
+
+      <div class="hero__status">
+        <span class="hero__status-dot"></span>
+        <span class="hero__status-text">Builder · operational</span>
+        <span class="hero__status-sep">·</span>
+        <span class="hero__status-text hero__status-text--dim">kernel: closed-algebra IR</span>
+      </div>
+
+      <h1 class="hero__headline">
+        Describe your app.<br>Get a real Flutter codebase.
+      </h1>
+      <p class="hero__sub">
+        Natural language in. A typed IR document through the kernel.
+        A standard Flutter project out. Nothing in between you can't inspect.
+      </p>
+
+      <div class="hero__cta">
+        <a href="/app/" class="btn btn--primary">Start building — free</a>
+        <a href="#usage" class="btn btn--ghost">See the pipeline</a>
+      </div>
+
+      <!-- The one interaction: stdin -->
+      <div class="terminal">
+        <div class="terminal__chrome">
+          <span class="terminal__title">valoric — prompt rail</span>
+        </div>
+        <div class="terminal__body">
+          <div class="terminal__line">
+            <span class="terminal__prompt">&gt;</span>
+            <span class="terminal__cmd" id="terminal-cmd">generate "expense tracker with categories"</span>
+            <span class="terminal__cursor" aria-hidden="true"></span>
+          </div>
+          <div class="terminal__input-row">
+            <span class="terminal__prompt">→</span>
+            <input type="text" class="terminal__input" id="terminal-input" placeholder="Describe your app idea…" autocomplete="off" spellcheck="false">
+          </div>
+        </div>
+      </div>
+
+      <div class="quick-prompts">
+        <span class="quick-prompts__label">Quick start</span>
+        <button class="quick-prompt" data-prompt="Expense tracker with categories and monthly totals">Expense tracker</button>
+        <button class="quick-prompt" data-prompt="Recipe finder with search, filters, and favorites">Recipe finder</button>
+        <button class="quick-prompt" data-prompt="Habit tracker with streaks and a weekly grid">Habit tracker</button>
+        <button class="quick-prompt" data-prompt="Team standup board with blockers and status">Standup board</button>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       USAGE — the pipeline: stdin → kernel → stdout
+       ═══════════════════════════════════════════════════════════════ -->
+  <section class="usage" id="usage">
+    <div class="usage__inner">
+
+      <div class="section-header">
+        <span class="section-header__tag">Usage</span>
+        <h2 class="section-header__title">One pipeline. Done well.</h2>
+        <p class="section-header__sub">Every stage reads plain data and emits plain data. The IR document is the single artifact — the preview and the export are both projections of it.</p>
+      </div>
+
+      <div class="pipe">
+        <div class="pipe__stage">
+          <span class="pipe__label">stdin</span>
+          <div class="pipe__panel">
+            <pre class="pipe__text">"expense tracker
+with categories
+and monthly totals"</pre>
+          </div>
+        </div>
+
+        <span class="pipe__arrow" aria-hidden="true">→</span>
+
+        <div class="pipe__stage">
+          <span class="pipe__label">kernel · two gates</span>
+          <div class="pipe__panel">
+            <pre class="pipe__code"><span class="k">"cells"</span>: [
+  { <span class="k">"id"</span>: <span class="n">0</span>, <span class="k">"init"</span>:
+    { <span class="k">"t"</span>: <span class="s">"TStr"</span>, <span class="k">"v"</span>: <span class="s">""</span> } }
+],
+<span class="k">"edges"</span>: [
+  { <span class="k">"src"</span>: <span class="n">1</span>, <span class="k">"fn"</span>: <span class="s">"add"</span>,
+    <span class="k">"dst"</span>: <span class="n">0</span>, <span class="k">"slot"</span>: <span class="n">0</span> }
+]</pre>
+          </div>
+          <span class="pipe__meta">parse → fold → project</span>
+        </div>
+
+        <span class="pipe__arrow" aria-hidden="true">→</span>
+
+        <div class="pipe__stage">
+          <span class="pipe__label">stdout</span>
+          <div class="pipe__panel">
+            <pre class="pipe__code">my_app/
+├── pubspec.yaml
+└── lib/
+    ├── main.dart
+    ├── core/
+    └── features/
+        └── expenses/</pre>
+          </div>
+          <span class="pipe__meta">flutter run &amp;&amp; ship</span>
+        </div>
+      </div>
+
+      <p class="usage__note">Bad output never reaches the canvas — the parser refuses it as a typed error. The preview you tap and the zip you download are the same document.</p>
+
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       SPEC — four facts, no cards
+       ═══════════════════════════════════════════════════════════════ -->
+  <section class="spec" id="spec">
+    <div class="spec__inner">
+      <div class="section-header">
+        <span class="section-header__tag">Spec</span>
+        <h2 class="section-header__title">Why the output can't lie</h2>
+      </div>
+      <dl class="spec__list">
+        <div class="spec__row">
+          <dt>state = fold(ledger)</dt>
+          <dd>The runtime folds expression evaluation over an immutable ledger. Deterministic by construction; time-travel is built in.</dd>
+        </div>
+        <div class="spec__row">
+          <dt>Closed algebra</dt>
+          <dd>Nine node kinds, sealed sums, exhaustive switches. A case the compiler forgets fails to compile — invalid software is unrepresentable.</dd>
+        </div>
+        <div class="spec__row">
+          <dt>Two-gate judge</dt>
+          <dd>Generated IR passes shape, then graph. A cell with two origins or none is refused — you never see a broken app, only a typed refusal.</dd>
+        </div>
+        <div class="spec__row">
+          <dt>Local-first</dt>
+          <dd>The mock generator works offline; an account is optional. The exported project is standard Flutter with no runtime lock-in.</dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       EXAMPLES — ten starting points, each one click from running
+       ═══════════════════════════════════════════════════════════════ -->
+  <section class="examples" id="examples">
+    <div class="examples__inner">
+      <div class="section-header">
+        <span class="section-header__tag">Examples</span>
+        <h2 class="section-header__title">Start from something real</h2>
+        <p class="section-header__sub">Each line opens the builder with that prompt loaded. Edit it and press generate.</p>
+      </div>
+      <div class="tpl-list">
+        <a class="tpl-row" href="/app/?prompt=An%20analytics%20dashboard%20with%20stat%20cards%20and%20a%20chart"><span class="tpl-row__cmd">valoric</span> "analytics dashboard with stat cards and a chart"</a>
+        <a class="tpl-row" href="/app/?prompt=A%20todo%20list%20with%20checkboxes%20and%20filters"><span class="tpl-row__cmd">valoric</span> "todo list with checkboxes and filters"</a>
+        <a class="tpl-row" href="/app/?prompt=An%20e-commerce%20product%20listing%20grid%20with%20prices"><span class="tpl-row__cmd">valoric</span> "e-commerce product listing grid with prices"</a>
+        <a class="tpl-row" href="/app/?prompt=A%20chat%20app%20with%20a%20message%20list%20and%20input%20row"><span class="tpl-row__cmd">valoric</span> "chat app with a message list and input row"</a>
+        <a class="tpl-row" href="/app/?prompt=A%20SaaS%20landing%20page%20with%20hero%20and%20features%20grid"><span class="tpl-row__cmd">valoric</span> "SaaS landing page with hero and features grid"</a>
+        <a class="tpl-row" href="/app/?prompt=A%20settings%20page%20with%20grouped%20sections%20and%20toggles"><span class="tpl-row__cmd">valoric</span> "settings page with grouped sections and toggles"</a>
+        <a class="tpl-row" href="/app/?prompt=A%20personal%20portfolio%20with%20projects%20grid"><span class="tpl-row__cmd">valoric</span> "personal portfolio with projects grid"</a>
+        <a class="tpl-row" href="/app/?prompt=A%20blog%20homepage%20with%20featured%20post%20and%20article%20list"><span class="tpl-row__cmd">valoric</span> "blog homepage with featured post and article list"</a>
+        <a class="tpl-row" href="/app/?prompt=An%20editorial%20reading%20list%20grid%20of%20book%20cards"><span class="tpl-row__cmd">valoric</span> "editorial reading list grid of book cards"</a>
+        <a class="tpl-row" href="/app/?prompt=An%20editorial%20product%20catalog%20with%20category%20bar"><span class="tpl-row__cmd">valoric</span> "editorial product catalog with category bar"</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       OPTIONS — the real ladder as a table
+       ═══════════════════════════════════════════════════════════════ -->
+  <section class="pricing" id="options">
+    <div class="pricing__inner">
+      <div class="section-header">
+        <span class="section-header__tag">Options</span>
+        <h2 class="section-header__title">Start free. Pay to operate.</h2>
+        <p class="section-header__sub">The free tier is a trial — solo, public cloud. You pay for a team, compliance, or your own infrastructure. Every tier includes the full builder.</p>
+      </div>
+
+      <div class="price-table-wrap">
+        <table class="price-table">
+          <thead>
+            <tr>
+              <th scope="col">Plan</th>
+              <th scope="col">Price</th>
+              <th scope="col">For</th>
+              <th scope="col">Includes</th>
+              <th scope="col"><span class="visually-hidden">Start</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="price-table__row price-table__row--featured">
+              <th scope="row">Pro</th>
+              <td>$29<span class="price-table__unit">/mo</span></td>
+              <td>Solo shippers</td>
+              <td>Unlimited projects · private work · up to 5 seats · version history</td>
+              <td><a class="price-table__link" href="/app/">Start →</a></td>
+            </tr>
+            <tr class="price-table__row">
+              <th scope="row">Free</th>
+              <td>$0</td>
+              <td>Trial</td>
+              <td>1 project · single user · the full pipeline · works offline</td>
+              <td><a class="price-table__link" href="/app/">Start →</a></td>
+            </tr>
+            <tr class="price-table__row">
+              <th scope="row">Business</th>
+              <td>$79<span class="price-table__unit">/seat/mo</span></td>
+              <td>Teams up to 25</td>
+              <td>Approval workflow · shared libraries · audit log · priority support</td>
+              <td><a class="price-table__link" href="/app/">Start →</a></td>
+            </tr>
+            <tr class="price-table__row">
+              <th scope="row">Managed</th>
+              <td>Custom</td>
+              <td>Enterprise</td>
+              <td>VPC or on-prem · SSO · dedicated instance · SLA</td>
+              <td><a class="price-table__link" href="/app/">Talk to us →</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       FAQ
+       ═══════════════════════════════════════════════════════════════ -->
+  <section class="faq" id="faq">
+    <div class="faq__inner">
+      <div class="section-header">
+        <span class="section-header__tag">FAQ</span>
+        <h2 class="section-header__title">Common queries</h2>
+      </div>
+
+      <div class="faq__list">
+        <div class="faq__item">
+          <button class="faq__question">
+            <span class="faq__q-text">Where does my data live?</span>
+            <span class="faq__q-icon">[+]</span>
+          </button>
+          <div class="faq__answer">
+            <p>Local by default. Projects are saved in your browser and the default generator is an offline mock — you can build with no account at all. Sign in only when you want cloud sync, credits for live AI generation, or team features. Your exported Flutter zip is yours; it phones home to no one.</p>
+          </div>
+        </div>
+        <div class="faq__item">
+          <button class="faq__question">
+            <span class="faq__q-text">Can I deploy to my own infrastructure?</span>
+            <span class="faq__q-icon">[+]</span>
+          </button>
+          <div class="faq__answer">
+            <p>Yes. The export is a standard Flutter project — <code class="inline-code">flutter run</code> and it's yours. There is no runtime dependency on Valoric servers and no vendor lock-in. For teams that want Valoric itself hosted in their VPC with SSO and an SLA, that's the Managed tier.</p>
+          </div>
+        </div>
+        <div class="faq__item">
+          <button class="faq__question">
+            <span class="faq__q-text">How does the AI generation work?</span>
+            <span class="faq__q-icon">[+]</span>
+          </button>
+          <div class="faq__answer">
+            <p>The generator seam is stateless and swappable — the offline mock ships by default, and live models are opt-in. A prompt becomes IR JSON through a fixed grammar contract; the two-gate parser judges it; a refusal is a typed exception, never a broken app.</p>
+          </div>
+        </div>
+        <div class="faq__item">
+          <button class="faq__question">
+            <span class="faq__q-text">Is this open source?</span>
+            <span class="faq__q-icon">[+]</span>
+          </button>
+          <div class="faq__answer">
+            <p>Yes — kernel, parser, evaluator, emit target, generator seam. The whole data flow reads in one sitting: <code class="inline-code">prompt → generator → IR → parseApp → Eval.build → emit → widgets</code>.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       SEE ALSO — footer with the one closing CTA
+       ═══════════════════════════════════════════════════════════════ -->
+  <footer class="footer">
+    <div class="footer__cta">
+      <span class="footer__cta-line">Ready when you are.</span>
+      <a href="/app/" class="btn btn--primary">Launch builder →</a>
+    </div>
+    <div class="footer__inner">
+      <div class="footer__brand">
+        <span class="nav__logo" aria-hidden="true"></span>
+        <span class="footer__name">Valoric</span>
+        <span class="footer__version">v0.1.0</span>
+      </div>
+      <div class="footer__cols">
+        <div class="footer__col">
+          <span class="footer__col-title">Product</span>
+          <a href="/app/" class="footer__link">Launch builder</a>
+          <a href="#examples" class="footer__link">Examples</a>
+          <a href="#options" class="footer__link">Pricing</a>
+        </div>
+        <div class="footer__col">
+          <span class="footer__col-title">Learn</span>
+          <a href="#usage" class="footer__link">Pipeline</a>
+          <a href="#spec" class="footer__link">Spec</a>
+          <a href="#faq" class="footer__link">FAQ</a>
+        </div>
+      </div>
+    </div>
+    <div class="footer__bottom">
+      <span class="footer__status"><span class="footer__status-dot"></span> All systems operational</span>
+      <span class="footer__copy">© 2026 Valoric · state = fold(ledger)</span>
+    </div>
+  </footer>
+
+  <script src="landing.js"></script>
+</body>
+</html>
