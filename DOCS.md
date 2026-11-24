@@ -10,8 +10,9 @@ the emitted Flutter project is free, and a buyer gets the same result twice.
 
 **Branch:** `feature/continue` · last verified 2026-11-25
 
-**Gates (last run):** `flutter test` 201 pass / 1 skip · `flutter analyze` 0
-issues · `npm run test:api` 11 pass · web build assembled into `publish/`
+**Gates (last run):** `flutter test` 205 pass / 1 skip · `flutter analyze` 0
+issues · `npm run test:api` 11 pass · rebuilt web assembled into `publish/` and
+driven in Chrome at `http://localhost:8080/app/`
 
 **Remaining:**
 
@@ -35,3 +36,6 @@ success page's polling is verified by screenshot, not a unit test.
 - 2026-11-25 — builder credit gate, chip, buy sheet, 4 widget tests — `78a765f`, `fce14cc`
 - 2026-11-25 — success page and credit-pack pricing; visual proof in `docs/mocks/2026-11-24-billable-loop/` — `9b68f64`
 - 2026-11-25 — README and board written so the next session starts cold
+- 2026-11-25 — template gallery on the idle surface, 3 tests — `36f5e27`
+- 2026-11-25 — Templates return, centered preview frame, favicon fix — `f1b5e49`
+- 2026-11-25 — launches and driven end to end in Chrome; `tasks/lessons.md` opened and appended

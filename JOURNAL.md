@@ -154,3 +154,34 @@ blueprint and journal are committed.
 hosted checkout needs an opener on both web and mobile; in-memory state would
 have made Restore impossible. `api/package.json` and the pinned test glob are
 recorded in the previous entry.
+
+## 2026-11-25 — make the builder worth an afternoon
+
+**Found:** the shipped builder opened on a blank prompt. `templateGallery` had
+11 finished apps but was referenced only by tests and archived code. There was
+also no route back to the gallery once an app opened, and the preview hugged
+the top-left of a wide viewport.
+
+**Shipped:** `36f5e27 feat(builder): open with a template gallery` — 11 tappable
+cards on the idle surface. A tap loads the finished `App` directly, costs no
+credit, and seeds the prompt rail for editing. Three widget tests.
+
+**Shipped:** `f1b5e49 feat(builder): add template return and preview frame` —
+Templates button returns to the gallery, the preview is centered in a bounded
+bordered card, and `web/icons/favicon.png` fixes the live 404. One more widget
+test.
+
+**Verified:** `flutter test` → `+205 ~1: All tests passed!`; `flutter analyze` →
+`No issues found!`; `npm run test:api` → 11 pass, 0 fail. Served the rebuilt app
+at `http://localhost:8080/app/` and drove it in Chrome: gallery → Todo List →
+interactive preview → checkbox toggle moved the ledger `1/1 → 2/2` → Templates →
+gallery with the prompt preserved. Console has no errors, only the framework's
+own deprecation notice. Visual proof in
+`docs/mocks/2026-11-24-billable-loop/builder-final-{gallery,preview}.png`,
+`builder-interacted.png` and `builder-return.png`.
+
+**Self-learning loop:** `tasks/lessons.md` created this session, reviewed before
+the first edit, and appended with four new lines: idle state as a product
+decision, every entry needs an exit, CDP pointer dispatch on Flutter web, and the
+favicon miss. The probe screenshots were deleted; only the four proof frames
+stay in the mock folder.

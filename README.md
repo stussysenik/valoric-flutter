@@ -40,6 +40,16 @@ There is no sign-in and no user table. The license key is the identity.
 | API | `api/` | Checkout, webhook mint, license lookup, credit consume |
 | Surfaces | `web/landing.html`, `web/success.html`, `web/index.html` | Static pricing, payment receipt, Flutter builder under `/app/` |
 
+## What you can do in an afternoon
+
+Open any of 11 finished templates from the gallery, edit a live todo, expense
+or store app, undo and redo any step with the time-travel bar, regenerate from
+an edited prompt, export the Flutter project, and restore a bought key from
+**Buy credits**. None of it needs an account. Templates and export are free.
+
+The gallery is the entry point: the builder does not open on an empty box.
+After opening an app, **Templates** in the top bar returns to the gallery.
+
 ## Run and verify
 
 ```bash
@@ -65,12 +75,14 @@ builds; on web the API base is the page origin.
 
 ## Status — 2026-11-25
 
-Branch `feature/continue`. Gates: `flutter test` → 201 pass, 1 skipped;
+Branch `feature/continue`. Gates: `flutter test` → 205 pass, 1 skipped;
 `flutter analyze` → 0 issues; `npm run test:api` → 11 pass.
 
-Shipped: template gallery restored, deep link fixed, license algebra, HTTP
-client, webhook mint, license and consume endpoints, builder credit gate,
-buy sheet, success page, honest credit pricing.
+Shipped: template gallery restored and exposed as the idle surface, deep link
+fixed, license algebra, HTTP client, webhook mint, license and consume
+endpoints, builder credit gate, buy sheet, success page, honest credit pricing,
+Templates return, centered preview frame. The loop was driven in Chrome and
+captured under `docs/mocks/2026-11-24-billable-loop/builder-*.png`.
 
 Not shipped: the analyzer-clean gate for generated projects (plan Task 8), and
 live Stripe + Upstash provisioning with a real purchase (Task 10, owner-gated).
