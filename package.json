@@ -4,6 +4,7 @@
   "private": true,
   "description": "Valoric — the open-source substrate where invalid software is unrepresentable. AI-native app builder on a verified functional kernel.",
   "scripts": {
+    "test:api": "node --test api/_lib/*.test.js",
     "commit": "cz",
     "release": "semantic-release",
     "prepare": "husky"

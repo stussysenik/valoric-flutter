@@ -1,16 +1,32 @@
 // Stripe webhook handler — Vercel serverless function.
 //
-// Receives events from Stripe when payments complete. Confirms the checkout
-// session and mints credits to the user's account.
+// Verifies the signature over the RAW body, then mints a license key and its
+// credit counter. The session id is the idempotency key: a redelivered event is
+// a no-op, and `ses:` is written LAST so it acts as the commit marker.
 //
-// In a full deployment, this would update a database. For the MVP, we return
-// 200 so Stripe stops retrying. The frontend polls for credit updates.
+// Env: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET,
+//      UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN.
 
 import Stripe from 'stripe';
+
+import {
+  CREDIT_PREFIX,
+  LICENSE_PREFIX,
+  SESSION_PREFIX,
+  mintPayload,
+  newLicenseKey,
+} from './_lib/license.js';
+import { redis } from './_lib/redis.js';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY ?? '', {
   apiVersion: '2026-07-29.dahlia',
 });
+
+async function rawBody(req) {
+  const chunks = [];
+  for await (const chunk of req) chunks.push(chunk);
+  return Buffer.concat(chunks);
+}
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -18,50 +34,68 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const sig = req.headers['stripe-signature'];
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
-
-  if (!sig || !webhookSecret) {
+  const signature = req.headers['stripe-signature'];
+  const secret = process.env.STRIPE_WEBHOOK_SECRET;
+  if (!signature || !secret) {
     return res.status(400).json({ error: 'Missing signature or webhook secret' });
   }
 
+  let event;
   try {
-    const event = stripe.webhooks.constructEvent(
-      req.body,
-      sig,
-      webhookSecret,
+    event = stripe.webhooks.constructEvent(
+      await rawBody(req),
+      signature,
+      secret,
     );
+  } catch (error) {
+    console.error('Webhook signature verification failed:', error.message);
+    return res.status(400).json({ error: 'Webhook signature verification failed' });
+  }
 
-    switch (event.type) {
-      case 'checkout.session.completed': {
-        const session = event.data.object;
-        // Payment succeeded — in production, look up the user by
-        // session.customer_email and mint credits.
-        console.log('Payment succeeded:', {
-          sessionId: session.id,
-          customerEmail: session.customer_email,
-          metadata: session.metadata,
-        });
-        // TODO: Mint credits to user account in database.
-        break;
-      }
-      case 'checkout.session.expired': {
-        // User didn't complete payment in time.
-        console.log('Checkout expired:', event.data.object.id);
-        break;
-      }
-      default:
-        console.log('Unhandled event type:', event.type);
+  if (event.type === 'checkout.session.expired') {
+    return res.status(200).json({ received: true });
+  }
+  if (event.type !== 'checkout.session.completed') {
+    return res.status(200).json({ received: true });
+  }
+
+  const session = event.data.object;
+  const sessionId = session.id;
+
+  try {
+    const existing = await redis('GET', `${SESSION_PREFIX}${sessionId}`);
+    if (existing) {
+      // Stripe retried an event we already honoured. Do not mint twice.
+      return res.status(200).json({ received: true });
     }
 
+    const credits = Number(session.metadata?.credits ?? 0);
+    const payload = mintPayload({
+      email: session.customer_email,
+      credits,
+      sessionId,
+    });
+    const key = newLicenseKey();
+
+    // ses: is written last: it is the commit marker for a retried delivery.
+    await redis('SET', `${LICENSE_PREFIX}${key}`, JSON.stringify(payload));
+    await redis('SET', `${CREDIT_PREFIX}${key}`, String(credits));
+    await redis('SET', `${SESSION_PREFIX}${sessionId}`, key);
+
+    console.log('Minted license', {
+      sessionId,
+      credits,
+      package: session.metadata?.package,
+    });
     return res.status(200).json({ received: true });
   } catch (error) {
-    console.error('Webhook error:', error);
-    return res.status(400).json({ error: 'Webhook signature verification failed' });
+    // A 500 makes Stripe retry; the session marker prevents a double mint.
+    console.error('Mint failed:', error.message);
+    return res.status(500).json({ error: 'Mint failed' });
   }
 }
 
-// Vercel needs the raw body for signature verification.
+// Stripe needs the exact bytes it signed.
 export const config = {
   api: {
     bodyParser: false,
