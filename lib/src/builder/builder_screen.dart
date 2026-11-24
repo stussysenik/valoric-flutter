@@ -112,10 +112,12 @@ class _BuilderScreenState extends State<BuilderScreen> {
       final key = await store.read();
       if (key == null || !LicenseKey.isValid(key)) return;
       final balance = await client.balance(key);
-      if (mounted) setState(() {
-        _licenseKey = key;
-        _balance = balance;
-      });
+      if (mounted) {
+        setState(() {
+          _licenseKey = key;
+          _balance = balance;
+        });
+      }
     } on BillingFailure {
       // A stale or offline key simply leaves the chip in free mode.
     }
@@ -159,10 +161,12 @@ class _BuilderScreenState extends State<BuilderScreen> {
       onRestored: (key) async {
         final balance = await client.balance(key);
         await widget.creditStore?.write(key);
-        if (mounted) setState(() {
-          _licenseKey = key;
-          _balance = balance;
-        });
+        if (mounted) {
+          setState(() {
+            _licenseKey = key;
+            _balance = balance;
+          });
+        }
       },
     );
   }
