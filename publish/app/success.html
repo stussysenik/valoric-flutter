@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Valoric — payment confirmed</title>
+  <link rel="stylesheet" href="/landing.css">
+  <style>
+    .receipt { max-width: 560px; margin: 96px auto; padding: 0 20px; }
+    .receipt h1 { font-size: 20px; margin: 0 0 8px; }
+    .receipt p { color: var(--ink-2, #666); font-size: 13px; line-height: 1.6; }
+    .receipt code {
+      display: block; margin: 20px 0 12px; padding: 14px;
+      border: 1px solid var(--line, #ddd); border-radius: 6px;
+      font: 13px/1.4 var(--mono, monospace); word-break: break-all;
+    }
+    .receipt button {
+      font: 12px var(--mono, monospace); padding: 8px 14px;
+      border: 1px solid var(--line, #ddd); border-radius: 6px;
+      background: transparent; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <main class="receipt">
+    <h1>Valoric</h1>
+    <p id="status" role="status">Confirming payment…</p>
+    <code id="key" hidden></code>
+    <button id="copy" hidden>Copy key</button>
+    <p id="hint" hidden>Paste this in Valoric → Buy credits → Restore</p>
+  </main>
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    const sessionId = params.get('session_id');
+    const status = document.getElementById('status');
+    const keyNode = document.getElementById('key');
+    const copy = document.getElementById('copy');
+    const hint = document.getElementById('hint');
+    const delays = [0, 1000, 2000, 4000, 8000, 15000];
+
+    async function poll(index) {
+      if (!sessionId) {
+        status.textContent = 'Missing session id — return to the builder and retry.';
+        return;
+      }
+      try {
+        const response = await fetch('/api/license?session_id=' + encodeURIComponent(sessionId));
+        if (response.ok) {
+          const data = await response.json();
+          status.textContent = 'Payment confirmed · ' + data.credits + ' credits';
+          keyNode.textContent = data.key;
+          keyNode.hidden = false;
+          copy.hidden = false;
+          hint.hidden = false;
+          return;
+        }
+      } catch (_) {
+        // A network blip is not a payment failure. Keep polling.
+      }
+      if (index + 1 < delays.length) {
+        setTimeout(() => poll(index + 1), delays[index + 1]);
+      } else {
+        status.textContent = 'Payment received. Your key is being issued — refresh in a minute.';
+      }
+    }
+
+    copy.addEventListener('click', async () => {
+      await navigator.clipboard.writeText(keyNode.textContent);
+      copy.textContent = 'Copied';
+    });
+
+    poll(0);
+  </script>
+</body>
+</html>
