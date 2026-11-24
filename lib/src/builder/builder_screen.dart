@@ -357,6 +357,12 @@ class _BuilderScreenState extends State<BuilderScreen> {
       appBar: AppBar(
         title: const Text('Valoric'),
         actions: [
+          if (_state.hasApp)
+            IconButton(
+              icon: const Icon(Icons.grid_view_outlined),
+              tooltip: 'Templates',
+              onPressed: () => setState(() => _state = const PipelineState()),
+            ),
           if (widget.billingClient != null)
             CreditsChip(balance: _balance, onBuy: _openPricing),
           IconButton(
@@ -431,11 +437,33 @@ class _BuilderScreenState extends State<BuilderScreen> {
       case GenerationStatus.ready:
         // Controlled: the ledger owns the runtime, so every interaction is
         // recorded. A fresh key resets the preview when a new app generates.
-        return ValoricApp(
-          key: ValueKey(_state.app),
-          app: _state.app!,
-          rt: _state.history!.current,
-          onStepped: _onStepped,
+        // The frame gives the preview a bounded surface on a wide screen —
+        // without it the generated app hugs the top-left corner.
+        return Align(
+          alignment: Alignment.topCenter,
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.outlineVariant,
+                  ),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: ValoricApp(
+                    key: ValueKey(_state.app),
+                    app: _state.app!,
+                    rt: _state.history!.current,
+                    onStepped: _onStepped,
+                  ),
+                ),
+              ),
+            ),
+          ),
         );
       case GenerationStatus.refused:
       case GenerationStatus.error:

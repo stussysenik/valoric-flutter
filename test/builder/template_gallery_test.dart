@@ -58,6 +58,22 @@ void main() {
     expect(find.text('10 credits'), findsOneWidget);
   });
 
+  testWidgets('Templates returns to the gallery after opening an app',
+      (tester) async {
+    await tester.pumpWidget(galleryWith(<http.Request>[]));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Todo List'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ValoricApp), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Templates'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Start from a template'), findsOneWidget);
+    expect(find.byType(ValoricApp), findsNothing);
+  });
+
   testWidgets('the template prompt lands in the rail for editing', (tester) async {
     await tester.pumpWidget(galleryWith(<http.Request>[]));
     await tester.pumpAndSettle();
