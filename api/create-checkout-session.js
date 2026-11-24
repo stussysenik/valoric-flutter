@@ -70,7 +70,7 @@ export default async function handler(req, res) {
         },
       ],
       success_url: `${baseUrl}/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${baseUrl}/pricing`,
+      cancel_url: `${baseUrl}/#options`,
       metadata: {
         package: packageId,
         credits: String(pkg.credits),

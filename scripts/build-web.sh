@@ -22,6 +22,7 @@ cp -R build/web/. publish/app/
 # The landing at the root
 cp web/landing.html publish/index.html
 cp web/landing.css web/landing.js web/favicon.png publish/
+cp web/success.html publish/success.html
 
 echo "▸ publish/ ready:"
 find publish -maxdepth 2 -type d
