@@ -57,7 +57,7 @@ class ValoricApp extends StatelessWidget {
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF5C7CFF)),
       ),
-      home: BuilderScreen(generator: gen),
+      home: BuilderScreen(generator: gen, initialPrompt: initialPrompt),
     );
   }
 }

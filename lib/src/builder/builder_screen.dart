@@ -69,8 +69,9 @@ class PipelineState {
 /// into the ledger instead of mutating hidden state.
 class BuilderScreen extends StatefulWidget {
   final Generator generator;
+  final String? initialPrompt;
 
-  const BuilderScreen({super.key, required this.generator});
+  const BuilderScreen({super.key, required this.generator, this.initialPrompt});
 
   @override
   State<BuilderScreen> createState() => _BuilderScreenState();
@@ -80,6 +81,12 @@ class _BuilderScreenState extends State<BuilderScreen> {
   PipelineState _state = const PipelineState();
   final TextEditingController _prompt = TextEditingController();
   final FocusNode _promptFocus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialPrompt != null) _prompt.text = widget.initialPrompt!;
+  }
 
   @override
   void dispose() {
