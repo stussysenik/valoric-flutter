@@ -26,6 +26,7 @@ import '../eval/history.dart';
 import '../ir/ir.dart';
 import '../ir/parse.dart';
 import 'project_export.dart';
+import 'templates.dart';
 
 /// Immutable pipeline state. The widget rebuilds from this; nothing mutates in
 /// place. A fresh [PipelineState] (the default) is the idle, empty stage.
@@ -257,6 +258,99 @@ class _BuilderScreenState extends State<BuilderScreen> {
     if (app != null) ProjectExport.downloadZip(app);
   }
 
+  /// A template is a finished app, already correct by construction. Loading one
+  /// bypasses generation entirely, so it costs no credit. The prompt is placed
+  /// in the rail so the buyer can edit it and make the app their own.
+  void _loadTemplate(AppTemplate template) {
+    final app = template.appBuilder();
+    _prompt.text = template.prompt;
+    setState(() => _state = PipelineState(
+          status: GenerationStatus.ready,
+          prompt: template.prompt,
+          app: app,
+          history: RtHistory.initial(Eval.init(app)),
+        ));
+  }
+
+  IconData _iconFor(TemplateCategory category) => switch (category) {
+        TemplateCategory.business => Icons.analytics_outlined,
+        TemplateCategory.productivity => Icons.checklist_outlined,
+        TemplateCategory.social => Icons.people_outline,
+        TemplateCategory.commerce => Icons.shopping_bag_outlined,
+        TemplateCategory.lifestyle => Icons.auto_awesome_outlined,
+      };
+
+  /// The idle surface is a gallery, not an empty box. Pick-up-and-play: the
+  /// first meaningful action needs no instruction, no account, and no prompt.
+  Widget _templateGallery() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final cols = width >= 900 ? 3 : width >= 560 ? 2 : 1;
+        final cardWidth = (width - 40 - 12 * (cols - 1)) / cols;
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Start from a template',
+                  style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 4),
+              const Text('Free. Open one, play with it, then edit the prompt to make it yours.'),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  for (final template in templateGallery)
+                    SizedBox(
+                      width: cardWidth,
+                      child: Card(
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => _loadTemplate(template),
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(_iconFor(template.category), size: 16),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        template.name,
+                                        style: const TextStyle(fontWeight: FontWeight.w600),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  template.category.label.toUpperCase(),
+                                  style: Theme.of(context).textTheme.labelSmall,
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  template.description,
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -324,10 +418,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
   Widget _stage() {
     switch (_state.status) {
       case GenerationStatus.idle:
-        return _centered(const Text(
-          'Describe an app and press Generate.\nA live, interactive preview appears here.',
-          textAlign: TextAlign.center,
-        ));
+        return _templateGallery();
       case GenerationStatus.generating:
         return _centered(Column(
           mainAxisSize: MainAxisSize.min,
