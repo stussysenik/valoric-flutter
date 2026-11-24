@@ -33,6 +33,15 @@ class InsufficientCredits extends BillingFailure {
   const InsufficientCredits(super.message);
 }
 
+/// Same origin on web, an explicit dart-define on native, a public fallback.
+Uri defaultBillingBaseUrl() {
+  const override = String.fromEnvironment('VALORIC_API_URL');
+  if (override.isNotEmpty) return Uri.parse(override);
+  final base = Uri.base;
+  if (base.scheme == 'http' || base.scheme == 'https') return base;
+  return Uri.parse('https://valoric.dev');
+}
+
 /// Talks to the Vercel functions. Stateless and re-entrant.
 class BillingClient {
   const BillingClient({required this.baseUrl, required this.client});

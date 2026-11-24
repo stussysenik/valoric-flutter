@@ -10,10 +10,13 @@
 // from --dart-define=CEREBRAS_API_KEY=... (never hardcoded).
 
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 import 'src/ai/cerebras_generator.dart';
 import 'src/ai/generator.dart';
 import 'src/ai/mock_generator.dart';
+import 'src/billing/billing_client.dart';
+import 'src/billing/credit_store.dart';
 import 'src/builder/builder_screen.dart';
 
 void main() {
@@ -57,7 +60,15 @@ class ValoricApp extends StatelessWidget {
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF5C7CFF)),
       ),
-      home: BuilderScreen(generator: gen, initialPrompt: initialPrompt),
+      home: BuilderScreen(
+        generator: gen,
+        initialPrompt: initialPrompt,
+        billingClient: BillingClient(
+          baseUrl: defaultBillingBaseUrl(),
+          client: http.Client(),
+        ),
+        creditStore: const SharedPreferencesCreditStore(),
+      ),
     );
   }
 }

@@ -15,6 +15,11 @@
 import 'package:flutter/material.dart';
 
 import '../ai/generator.dart';
+import '../billing/billing_client.dart';
+import '../billing/credit_store.dart';
+import '../billing/credits_chip.dart';
+import '../billing/license.dart';
+import '../billing/pricing_sheet.dart';
 import '../emit/emit.dart';
 import '../eval/eval.dart';
 import '../eval/history.dart';
@@ -70,8 +75,16 @@ class PipelineState {
 class BuilderScreen extends StatefulWidget {
   final Generator generator;
   final String? initialPrompt;
+  final BillingClient? billingClient;
+  final CreditStore? creditStore;
 
-  const BuilderScreen({super.key, required this.generator, this.initialPrompt});
+  const BuilderScreen({
+    super.key,
+    required this.generator,
+    this.initialPrompt,
+    this.billingClient,
+    this.creditStore,
+  });
 
   @override
   State<BuilderScreen> createState() => _BuilderScreenState();
@@ -81,11 +94,77 @@ class _BuilderScreenState extends State<BuilderScreen> {
   PipelineState _state = const PipelineState();
   final TextEditingController _prompt = TextEditingController();
   final FocusNode _promptFocus = FocusNode();
+  String? _licenseKey;
+  CreditBalance? _balance;
 
   @override
   void initState() {
     super.initState();
     if (widget.initialPrompt != null) _prompt.text = widget.initialPrompt!;
+    _restoreOnLaunch();
+  }
+
+  Future<void> _restoreOnLaunch() async {
+    final store = widget.creditStore;
+    final client = widget.billingClient;
+    if (store == null || client == null) return;
+    try {
+      final key = await store.read();
+      if (key == null || !LicenseKey.isValid(key)) return;
+      final balance = await client.balance(key);
+      if (mounted) setState(() {
+        _licenseKey = key;
+        _balance = balance;
+      });
+    } on BillingFailure {
+      // A stale or offline key simply leaves the chip in free mode.
+    }
+  }
+
+  /// Spends one credit only after a document parsed. A refusal costs nothing.
+  Future<bool> _charge() async {
+    final client = widget.billingClient;
+    final key = _licenseKey;
+    if (client == null || key == null) return true;
+    try {
+      final remaining = await client.consume(key);
+      if (mounted) {
+        setState(() => _balance = CreditBalance(
+              remaining: remaining,
+              status: LicenseStatus.active,
+            ));
+      }
+      return true;
+    } on InsufficientCredits {
+      await _openPricing();
+      return false;
+    } on BillingFailure catch (failure) {
+      if (mounted) {
+        setState(() => _state = PipelineState(
+              status: GenerationStatus.error,
+              prompt: _state.prompt,
+              error: failure.message,
+            ));
+      }
+      return false;
+    }
+  }
+
+  Future<void> _openPricing() async {
+    final client = widget.billingClient;
+    if (client == null) return;
+    await showPricingSheet(
+      context,
+      client: client,
+      onRestored: (key) async {
+        final balance = await client.balance(key);
+        await widget.creditStore?.write(key);
+        if (mounted) setState(() {
+          _licenseKey = key;
+          _balance = balance;
+        });
+      },
+    );
   }
 
   @override
@@ -109,6 +188,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
       final parsed = parseApp(gen.json);
       switch (parsed) {
         case PApp(app: final app):
+          if (!await _charge()) return;
           final rt = Eval.init(app);
           final history = RtHistory.initial(rt);
           setState(() => _state = PipelineState(
@@ -179,6 +259,8 @@ class _BuilderScreenState extends State<BuilderScreen> {
       appBar: AppBar(
         title: const Text('Valoric'),
         actions: [
+          if (widget.billingClient != null)
+            CreditsChip(balance: _balance, onBuy: _openPricing),
           IconButton(
             icon: const Icon(Icons.download),
             tooltip: 'Export project',
