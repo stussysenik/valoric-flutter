@@ -1,0 +1,128 @@
+# Journal
+
+Append-only. One dated entry per change. A changed mind is a new entry marking
+the old one superseded; the log never forgets. Decisions live here, not in code
+comments.
+
+---
+
+## 2026-11-24 — plan the billable loop; restore the template gallery
+
+**Restored** `lib/src/builder/templates.dart` from `archive/`. Commit `2aa9d09`
+("archive old builder surface") deleted the file but left its two test files, so
+`flutter test` had been failing to compile two suites since then. The archived
+copy is the newer of the two versions (11 templates with the `appBuilder`
+contract, not the older JSON dialect). Measured after the restore: `+182 ~1`
+passing, `flutter analyze` 0 errors once `archive/**` and `references/**` are
+excluded. The previously claimed "241 tests green" was never true on this tree.
+
+**Rejected:** reconstructing templates from the tests. The tests pin cell names
+and behaviour precisely enough to do it, but a 575-line IR document rewritten by
+hand would be a second source of truth for the same gallery. Restoring the
+archived file keeps one.
+
+**Decided:** the paid unit is a live generation that parses, not an export.
+Export stays free. The marginal cost is the LLM call; the mock gallery is the
+trial; and "you only pay for an app that works" is a claim v0 and Lovable cannot
+make. This deviates from `docs/mocks/2026-11-24-billable-loop/design.md`, which
+gated export — the mock is superseded on that line, not the other way round.
+
+**Decided:** no accounts. A license key is the identity. Convex is an unused npm
+dependency with no `convex/` directory behind it; the backend is five Vercel
+functions over Upstash Redis. Removing the unused dep is deferred to the task
+that touches `package.json`.
+
+**Written:** `docs/superpowers/plans/2026-11-24-billable-loop.md` — ten tasks,
+baseline first, then the entitlement algebra, the client, the mint, the spend,
+the builder gate, the success page, the analyzer-clean gate, the dead deep link,
+and the owner-gated purchase proof.
+
+**Unverified, named:** the `DECR`/`INCR` credit compensation is atomic per
+command, not per transaction; Upstash is exercised only in Task 10. The success
+page's polling has no unit test, only a screenshot.
+
+**Found, not fixed:** `web/landing.html:235-256` sells `$29/mo` and `$79/seat`
+with seats, audit log and version history — none of which exist in code.
+Task 7 replaces that table with the three real credit packs.
+
+## 2026-11-24 — distill the product formula
+
+**Written:** `docs/BLUEPRINT.md`. The formula is `P = N × Δ × R × S` — named
+person, measurable shrink, unprompted return, shell quality. Multiplicative on
+purpose: `N` and `R` are binary, and `S` is capped at 1, so 252 shells with no
+named person and no second sale multiply to zero. Shell velocity is a sunk cost,
+not a moat.
+
+**Rejected:** the TED-talk framing and the earlier `Refuse → Emit → Prove`
+checklist. Both were descriptions; the owner asked for the specific formula and
+the blueprint, so the durable version is one equation plus six kill-gated steps.
+
+**Applied:** the first move is not a new port. It is one of the five named
+substrates times a named person times a second sale. `docs/superpowers/plans/`
+is the first application of step 3 onward.
+
+## 2026-11-24 — write the almanack
+
+**Written:** `docs/ALMANACK.md`. The formula in `BLUEPRINT.md` was too literal to
+generate ideas, so the durable version is a lens book: five named lenses (Shell
+Trap, Second Use, Traveling Artifact, Outliving Problem, Capped Multiplier) and
+~50 aphorisms across six sections. Each line is meant to change what the reader
+notices, not to summarise what happened.
+
+**Superseded:** `BLUEPRINT.md` stays as the mechanical rule; the almanack is the
+creative one. Neither replaces the other.
+
+**Kept:** the closing line, "Shrink a problem, not a stack."
+
+## 2026-11-25 — start building; green the baseline
+
+**Shipped:** `a364092 fix(builder): restore template gallery` — restored
+`lib/src/builder/templates.dart`, excluded `archive/**` and `references/**` from
+analysis, corrected the stale counts and layer table in `CLAUDE.md`.
+
+**Shipped:** `c01f22a fix(builder): seed prompt from url` — Task 9 pulled forward
+from the plan because the analyzer gate reported one live warning at
+`lib/main.dart:47`. The landing page's `/app/?prompt=` deep link was computed and
+discarded; it now seeds the rail, with two widget tests in
+`test/builder/deep_link_test.dart`.
+
+**Verified:** `flutter test` → `+184 ~1: All tests passed!`; `flutter analyze` →
+`No issues found!` on branch `feature/continue`.
+
+**Deviation from plan:** Task 9 moved ahead of Tasks 2–8. A tracked warning in
+the delivery gate is worse than a three-line fix, and the plan's own Task 1
+promised `No issues found!`.
+
+## 2026-11-25 — build the billing core and the mint
+
+**Shipped:** `711ef16 feat(billing): add license algebra` — pure Dart key
+validation and `CreditBalance`. One test initially failed because the canonical
+key is 18 characters, not 19; fixed in the same task.
+
+**Shipped:** `ee1df24 feat(credits): add http client` — `BillingClient` with an
+injected `http.Client`, typed failures, and the pack table mirrored from the
+API. Seven tests with `MockClient`, no socket.
+
+**Shipped:** `c5c5fe4 feat(stripe): mint credits on payment` — raw-body signature
+verification (the old handler read `req.body` with `bodyParser: false`, which is
+`undefined`), Crockford license keys, and idempotent mint keyed by Stripe session
+id. `ses:` is written last as the commit marker so a partial failure cannot make
+a retry skip the mint.
+
+**Shipped:** `fd9b0bc feat(credits): add license endpoints` — `/api/license` and
+`/api/consume` as thin adapters over pure handlers. Credit spending is
+`DECR` plus a compensating `INCR` on overrun; no Lua, self-healing after a
+crash between the two commands.
+
+**Verified:** `npm run test:api` → 11 pass, 0 fail. `flutter test` → `+197 ~1`.
+`flutter analyze` → `No issues found!`.
+
+**Deviations from plan:** commit scope `billing` was rejected by the repo's
+commitlint `scope-enum`; billing commits now use `credits` or `stripe`. Added
+`api/package.json` with `"type": "module"` so Node treats the ESM handlers as
+ESM while root `commitlint.config.js` stays CommonJS, and pinned the test script
+to `api/_lib/*.test.js` because `node --test api/` does not expand a directory.
+
+**Unverified by design:** Upstash and Stripe are exercised only by the fake Redis
+in tests. Real provisioning and the duplicate-webhook replay stay in Task 10,
+which is owner-gated because it spends money.

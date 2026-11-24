@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>valoric — billable loop</title>
+<style>
+/* Real tokens from web/landing.css — Scandinavian system, man-page information architecture */
+:root{
+  --bg:#fff; --bg-hover:rgb(0 0 0/5%); --bg-press:rgb(0 0 0/9%);
+  --ink:#000; --ink-2:rgb(0 0 0/64%); --ink-3:rgb(0 0 0/56%);
+  --line:rgb(0 0 0/10%); --line-strong:rgb(0 0 0/18%);
+  --live:#1a7f37;
+  --dep-bg:#0a0a0a; --dep-panel:#161616;
+  --dep-ink:rgb(255 255 255/92%); --dep-ink-2:rgb(255 255 255/56%); --dep-line:rgb(255 255 255/11%);
+  --sans:'Inter',-apple-system,'Segoe UI',sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,'SF Mono',monospace;
+  --r:6px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:var(--sans);font-size:13px;line-height:1.5;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.mono{font-family:var(--mono);font-size:11px}
+
+/* ── header ─────────────────────────────────────────────── */
+ header{height:56px;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 24px;gap:32px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:14px;letter-spacing:-.01em}
+.logo{width:11px;height:11px;background:var(--ink);border-radius:3px}
+.ver{font-family:var(--mono);font-size:10px;color:var(--ink-3);padding:2px 5px;border:1px solid var(--line);border-radius:4px}
+nav{display:flex;gap:20px;margin-left:8px}
+nav button{font-size:12px;color:var(--ink-2);padding:4px 0;border-bottom:1px solid transparent}
+nav button[aria-current]{color:var(--ink);border-bottom-color:var(--ink)}
+.spacer{flex:1}
+.credits{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;color:var(--ink-2)}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--live)}
+.primary{background:var(--ink);color:#fff;border-radius:var(--r);padding:8px 14px;font-size:12px;font-weight:500}
+.primary:hover{background:rgb(0 0 0/82%)}
+.ghost{border:1px solid var(--line-strong);border-radius:var(--r);padding:7px 12px;font-size:12px}
+.ghost:hover{background:var(--bg-hover)}
+
+/* ── 60/30/10 grid ─────────────────────────────────────── */
+ main{display:grid;grid-template-columns:30% 60% 10%;height:calc(100vh - 56px)}
+.rail{border-right:1px solid var(--line);padding:20px;overflow:auto}
+.stage{padding:20px;overflow:auto;background:var(--bg-hover);border-right:1px solid var(--line)}
+.status{display:flex;flex-direction:column;align-items:stretch;padding:20px 12px;gap:11px;overflow:auto}
+h2{font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);margin-bottom:10px}
+.section{margin-bottom:26px}
+
+/* controls */
+textarea{width:100%;height:78px;resize:none;border:1px solid var(--line-strong);border-radius:var(--r);padding:10px;font:inherit;font-size:12px;background:#fff;outline:none}
+textarea:focus{border-color:var(--ink)}
+.row{display:flex;gap:8px;margin-top:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line-strong);border-radius:var(--r);padding:5px 9px;font-size:11px;color:var(--ink-2)}
+.chip[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chip:hover{border-color:var(--ink)}
+.targets{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.target{border:1px solid var(--line);border-radius:var(--r);padding:9px 10px;text-align:left}
+.target[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.target b{display:block;font-size:11px;font-weight:600}
+.target span{font-family:var(--mono);font-size:9px;color:var(--ink-3)}
+.emit{font-family:var(--mono);font-size:10px;color:var(--ink-2);background:var(--bg-hover);border-radius:var(--r);padding:8px;margin-top:8px;white-space:pre-line}
+.pkg{width:100%;display:flex;justify-content:space-between;align-items:center;border:1px solid var(--line);border-radius:var(--r);padding:9px 10px;margin-bottom:6px;text-align:left}
+.pkg:hover{border-color:var(--ink)}
+.pkg b{font-size:11px;font-weight:600}
+.pkg span{font-family:var(--mono);font-size:10px;color:var(--ink-2)}
+
+/* preview */
+.canvas{border:1px solid var(--line-strong);border-radius:var(--r);background:var(--dep-bg);min-height:420px;position:relative;overflow:hidden}
+.canvas__bar{height:38px;border-bottom:1px solid var(--dep-line);display:flex;align-items:center;padding:0 14px;gap:10px}
+.canvas__bar span{font-family:var(--mono);font-size:10px;color:var(--dep-ink-2)}
+.frame{padding:24px;color:var(--dep-ink)}
+.frame h3{font-size:15px;font-weight:600;margin-bottom:4px}
+.frame p{font-size:11px;color:var(--dep-ink-2);margin-bottom:20px}
+.todo{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--dep-line);font-size:12px}
+.todo i{width:13px;height:13px;border:1px solid var(--dep-ink-2);border-radius:3px;display:inline-block}
+.todo.done span{color:var(--dep-ink-2);text-decoration:line-through}
+.inputfake{margin-top:18px;border:1px solid var(--dep-line);border-radius:var(--r);padding:9px 12px;font-size:11px;color:var(--dep-ink-3)}
+.refusal{padding:24px;font-family:var(--mono);font-size:11px;color:#ff8f8f;line-height:1.8}
+.empty{padding:24px;font-size:12px;color:var(--dep-ink-2)}
+.spin{display:inline-block;width:9px;height:9px;border:1px solid var(--ink-3);border-top-color:var(--ink);border-radius:50%;animation:s .7s linear infinite;margin-right:8px}
+@keyframes s{to{transform:rotate(360deg)}}
+
+/* billable strip */
+.bill{display:flex;gap:0;margin-top:14px;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.bill div{flex:1;padding:9px 10px;border-right:1px solid var(--line);font-family:var(--mono);font-size:9px;color:var(--ink-3)}
+.bill div:last-child{border-right:0}
+.bill b{display:block;color:var(--ink-2);font-size:10px;font-weight:500}
+
+/* state rail — 10% horizontal pipeline */
+.step{display:flex;align-items:center;gap:8px;text-align:left;padding:0}
+.step i{flex:none;width:8px;height:8px;border-radius:50%;background:#fff;border:1px solid var(--line-strong)}
+.step.on i{background:var(--live);border-color:var(--live)}
+.step span{font-family:var(--mono);font-size:9px;color:var(--ink-3)}
+.step.on span{color:var(--ink)}
+.ledger{font-family:var(--mono);font-size:9px;color:var(--ink-3);padding-top:11px;border-top:1px solid var(--line);word-break:break-word}
+
+/* wireframe overlay — clickable zones naming role / content / invariant */
+.zone{position:relative}
+body.wire .zone{outline:1px dashed var(--live);outline-offset:-2px}
+body.wire .zone:after{content:attr(data-role) ' · ' attr(data-invariant);position:absolute;z-index:5;left:6px;top:6px;background:var(--ink);color:#fff;font-family:var(--mono);font-size:9px;padding:3px 6px;border-radius:3px;max-width:90%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.wire .stage,body.wire .rail,body.wire .status{outline:1px dashed var(--live);outline-offset:-3px}
+
+/* checkout sheet */
+.sheet{position:fixed;inset:0;background:rgb(0 0 0/32%);display:none;align-items:center;justify-content:center;z-index:20}
+.sheet.open{display:flex}
+.card{background:#fff;border:1px solid var(--line-strong);border-radius:10px;width:420px;padding:24px;box-shadow:0 20px 60px rgb(0 0 0/16%)}
+.card h3{font-size:15px;font-weight:600;margin-bottom:4px}
+.card p{font-size:12px;color:var(--ink-2);margin-bottom:18px}
+.card .primary{width:100%;margin-top:14px}
+.close{float:right;font-size:18px;color:var(--ink-3)}
+.flow{font-family:var(--mono);font-size:9px;color:var(--ink-3);margin-top:16px;border-top:1px solid var(--line);padding-top:12px;line-height:1.9}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand"><span class="logo"></span>valoric<span class="ver">0.1</span></div>
+  <nav>
+    <button aria-current="page">Builder</button>
+    <button>Pricing</button>
+    <button>Docs</button>
+  </nav>
+  <div class="spacer"></div>
+  <button class="ghost" id="wireBtn">Wireframe</button>
+  <div class="credits"><span class="dot"></span><span id="creditCount">12</span> credits</div>
+  <button class="primary" id="buyBtn">Buy credits</button>
+</header>
+
+<main>
+  <!-- 30% controls -->
+  <section class="rail zone" data-role="CONTROLS" data-invariant="one intent per generation">
+    <div class="section">
+      <h2>Request</h2>
+      <textarea id="prompt">A todo app with a list, add input and a counter</textarea>
+      <div class="row">
+        <button class="primary" id="genBtn">Generate · 1 credit</button>
+        <button class="ghost" id="refuseBtn">Test gate</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Emit target</h2>
+      <div class="targets" id="targets">
+        <button class="target" data-t="flutter" aria-pressed="true"><b>Flutter</b><span>widgets</span></button>
+        <button class="target" data-t="react" aria-pressed="false"><b>React</b><span>tsx</span></button>
+        <button class="target" data-t="swiftui" aria-pressed="false"><b>SwiftUI</b><span>swift</span></button>
+        <button class="target" data-t="compose" aria-pressed="false"><b>Compose</b><span>kt</span></button>
+      </div>
+      <div class="emit" id="emitText">IR → emit/flutter.dart
+NStack · NText · NInput · NButton
+one IR, four targets, paid per target</div>
+    </div>
+
+    <div class="section">
+      <h2>Credit packages</h2>
+      <button class="pkg" data-p="starter"><b>Starter · 10</b><span>$9</span></button>
+      <button class="pkg" data-p="pro"><b>Pro · 50</b><span>$39</span></button>
+      <button class="pkg" data-p="team"><b>Team · 200</b><span>$149</span></button>
+    </div>
+  </section>
+
+  <!-- 60% work -->
+  <section class="stage zone" data-role="PREVIEW" data-invariant="render is a projection of the ledger">
+    <div class="canvas" id="canvas">
+      <div class="canvas__bar"><span id="stageLabel">idle · no document</span></div>
+      <div class="empty" id="body">Empty stage. Describe an app and generate to fold a document into the runtime.</div>
+    </div>
+    <div class="bill">
+      <div><b>checkout</b>create-checkout-session.js</div>
+      <div><b>webhook</b>stripe-webhook.js:45</div>
+      <div><b>mint</b>Convex credit ledger</div>
+      <div><b>allowance</b>generations + export</div>
+    </div>
+  </section>
+
+  <!-- 10% state -->
+  <section class="status zone" data-role="STATE" data-invariant="every stage is observable">
+    <div class="step" data-s="prompt"><i></i><span>prompt</span></div>
+    <div class="step" data-s="ir"><i></i><span>IR JSON</span></div>
+    <div class="step" data-s="gates"><i></i><span>g1 · g2</span></div>
+    <div class="step" data-s="eval"><i></i><span>fold</span></div>
+    <div class="step" data-s="emit"><i></i><span>emit</span></div>
+    <div class="step" data-s="export"><i></i><span>export</span></div>
+    <div class="ledger" id="ledger">ledger 0/0 · time-travel cursor 0</div>
+  </section>
+</main>
+
+<div class="sheet" id="sheet">
+  <div class="card">
+    <button class="close" id="closeBtn">×</button>
+    <h3>Hosted checkout</h3>
+    <p id="checkoutDesc">Starter · 10 generations · $9</p>
+    <button class="primary" id="payBtn">Pay · mint credits</button>
+    <div class="flow">POST /api/create-checkout-session → hosted page
+webhook checkout.session.completed → Convex.mintCredits
+payment becomes allowance; no subscription, no seats, no refills</div>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+let credits = 12, target = 'flutter', step = 0, ledgerSteps = 0;
+const stages = ['prompt','ir','gates','eval','emit','export'];
+
+function setStages(n){
+  document.querySelectorAll('.step').forEach((el,i)=>el.classList.toggle('on', i < n));
+}
+function setStage(label, html){
+  $('#stageLabel').textContent = label;
+  $('#body').innerHTML = html;
+}
+const appHtml = `<div class="frame">
+  <h3>Today</h3><p>4 items · 1 done</p>
+  <div class="todo"><i></i><span>Write the spec</span></div>
+  <div class="todo done"><i></i><span>Read the kernel</span></div>
+  <div class="todo"><i></i><span>Wire the webhook</span></div>
+  <div class="todo"><i></i><span>Ship the builder</span></div>
+  <div class="inputfake">Add a task…</div>
+</div>`;
+
+$('#genBtn').onclick = () => {
+  if (credits < 1) { $('#sheet').classList.add('open'); return; }
+  credits--; $('#creditCount').textContent = credits;
+  setStages(0);
+  setStage('generating · 1 credit burned', '<div class="empty"><span class="spin"></span>resolving generator seam</div>');
+  stages.forEach((s,i) => setTimeout(()=>{
+    setStages(i+1);
+    if (i === stages.length-1) {
+      ledgerSteps += 4;
+      $('#ledger').textContent = `ledger ${ledgerSteps}/${ledgerSteps} · time-travel cursor ${ledgerSteps}`;
+      setStage(`ready · emit/${target} · 2 gates passed`, appHtml);
+    }
+  }, 180*(i+1)));
+};
+
+$('#refuseBtn').onclick = () => {
+  setStages(3);
+  setStage('refused · gate g1Shape',
+    '<div class="refusal">g1Shape at "/cells/0": origin must declare init or from — never both, never neither\n\ng2Graph not reached · no credit burned · no widget emitted</div>');
+};
+
+$('#targets').onclick = e => {
+  const b = e.target.closest('.target'); if (!b) return;
+  target = b.dataset.t;
+  document.querySelectorAll('.target').forEach(t=>t.setAttribute('aria-pressed', String(t===b)));
+  $('#emitText').textContent = `IR → emit/${target}\nNStack · NText · NInput · NButton\none IR, four targets, paid per target`;
+  if ($('#body').querySelector('.frame')) setStage(`ready · emit/${target} · 2 gates passed`, appHtml);
+};
+
+const pkgs = {starter:{n:'Starter · 10 generations · $9',c:10}, pro:{n:'Pro · 50 generations · $39',c:50}, team:{n:'Team · 200 generations · $149',c:200}};
+let chosen = 'starter';
+function openSheet(p){ chosen=p||'starter'; $('#checkoutDesc').textContent = pkgs[chosen].n; $('#sheet').classList.add('open'); }
+$('#buyBtn').onclick = ()=>openSheet();
+document.querySelectorAll('.pkg').forEach(b=>b.onclick=()=>openSheet(b.dataset.p));
+$('#closeBtn').onclick = ()=>$('#sheet').classList.remove('open');
+$('#payBtn').onclick = ()=>{
+  credits += pkgs[chosen].c; $('#creditCount').textContent = credits;
+  $('#sheet').classList.remove('open');
+  setStages(6);
+  $('#ledger').textContent = `ledger ${ledgerSteps}/${ledgerSteps} · credits minted +${pkgs[chosen].c}`;
+};
+$('#wireBtn').onclick = ()=>document.body.classList.toggle('wire');
+</script>
+</body>
+</html>
