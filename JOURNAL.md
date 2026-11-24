@@ -126,3 +126,31 @@ to `api/_lib/*.test.js` because `node --test api/` does not expand a directory.
 **Unverified by design:** Upstash and Stripe are exercised only by the fake Redis
 in tests. Real provisioning and the duplicate-webhook replay stay in Task 10,
 which is owner-gated because it spends money.
+
+## 2026-11-25 — wire the builder, price honestly, document the build
+
+**Shipped:** `78a765f` + `fce14cc` — credits chip, buy sheet, key restore, and
+the spend gate on `PApp`. Four widget tests pin free mode, one charge per parsed
+app, the 402 sheet, and key restore. Committed before the analyzer gate was
+clean; the two `curly_braces` infos were fixed in the follow-up commit.
+
+**Shipped:** `9b68f64` — success page polls `/api/license` with six backoffs and
+never calls a 404 a failure; landing pricing replaced the unsupported $29/mo and
+$79/seat tiers with the three real credit packs. Stripe cancel URL now lands on
+the pricing table. Visual proof in `docs/mocks/2026-11-24-billable-loop/`:
+`landing.png`, `pricing.png`, `success.png`, `success-key.png`.
+
+**Shipped:** `1429973` + `433777a` + `c42bc87` — `README.md` states the money
+loop and the boundaries; `DOCS.md` is the board with Active and Tasks;
+`CLAUDE.md` gained the billing, API and surfaces rows; the plan, almanack,
+blueprint and journal are committed.
+
+**Verified:** `flutter test` → `+201 ~1: All tests passed!`; `flutter analyze` →
+`No issues found!`; `npm run test:api` → 11 pass, 0 fail; `bash scripts/build-web.sh`
+→ `publish/` with `/`, `/app/` and `/success.html`.
+
+**Deviations from plan:** two new Flutter dependencies, `shared_preferences` and
+`url_launcher`, where the plan allowed one. A license key needs persistence and
+hosted checkout needs an opener on both web and mobile; in-memory state would
+have made Restore impossible. `api/package.json` and the pinned test glob are
+recorded in the previous entry.
