@@ -38,6 +38,9 @@ natural language ──▶ Generator seam ──▶ IR JSON ──▶ parseApp (
 | AI | `lib/src/ai/` | `Generator` seam: `mock_generator` (default, offline) + `cerebras_generator` (live). `system_prompt.dart` = IR-grammar contract |
 | Builder | `lib/src/builder/` | Product surface: prompt rail, live preview, template gallery, project export |
 | Templates | `lib/src/builder/templates.dart` | 11 finished apps built through the Dart IR API, correct by construction |
+| Billing | `lib/src/billing/` | License key algebra, HTTP client, key store, credits chip, pricing sheet |
+| API | `api/` | Stripe checkout + webhook mint, Upstash credit counter, license and consume handlers |
+| Surfaces | `web/landing.html`, `web/success.html` | Static pricing and payment receipt; Flutter builder served under `/app/` |
 
 ---
 
@@ -116,8 +119,9 @@ corpus is embedded as a const, not read at runtime. Don't change that.
 ## Testing
 
 ```bash
-flutter test                 # full suite (182 tests, 1 skipped)
+flutter test                 # full suite (201 tests, 1 skipped)
 flutter analyze              # must be 0 errors, 0 warnings
+npm run test:api             # billing API units (11 tests, no Redis or Stripe)
 ```
 
 - **Cheap signals first.** Unit + widget tests are the gate; no browser/E2E unless

@@ -1,0 +1,37 @@
+# DOCS — developer's board
+
+Role: this file is the board. `JOURNAL.md` is the why; the plan in
+`docs/superpowers/plans/` is the how; `README.md` is the what.
+
+## Active
+
+**Goal:** one billable loop in `valoric-flutter` — $9 buys 10 live generations,
+the emitted Flutter project is free, and a buyer gets the same result twice.
+
+**Branch:** `feature/continue` · last verified 2026-11-25
+
+**Gates (last run):** `flutter test` 201 pass / 1 skip · `flutter analyze` 0
+issues · `npm run test:api` 11 pass · web build assembled into `publish/`
+
+**Remaining:**
+
+- Task 8 — `test/emit/analyzer_clean_test.dart`: all 11 templates must emit a project that passes `flutter pub get` and `flutter analyze`. This is the "verified" claim and the product's differentiator.
+- Task 10 — owner-gated: provision Upstash and Stripe, deploy, buy a Starter pack in test mode, replay the webhook, confirm no double mint.
+
+**Known gaps, named:** Upstash and Stripe are exercised only by a fake Redis in
+tests. The `DECR`/`INCR` credit compensation is atomic per command, not per
+transaction; a crash between the two is self-healing on the next call. The
+success page's polling is verified by screenshot, not a unit test.
+
+## Tasks
+
+- 2026-11-24 — wrote the billable-loop plan and the mock; found the baseline was red, not green
+- 2026-11-25 — restored `templates.dart`; 28 template tests green again — `a364092`
+- 2026-11-25 — fixed `/app/?prompt=` deep link and its dead `initialPrompt` — `c01f22a`
+- 2026-11-25 — license algebra, 6 tests — `711ef16`
+- 2026-11-25 — billing HTTP client, 7 tests — `ee1df24`
+- 2026-11-25 — Stripe webhook mints with idempotent session marker — `c5c5fe4`
+- 2026-11-25 — license and consume endpoints, 11 API tests — `fd9b0bc`
+- 2026-11-25 — builder credit gate, chip, buy sheet, 4 widget tests — `78a765f`, `fce14cc`
+- 2026-11-25 — success page and credit-pack pricing; visual proof in `docs/mocks/2026-11-24-billable-loop/` — `9b68f64`
+- 2026-11-25 — README and board written so the next session starts cold
