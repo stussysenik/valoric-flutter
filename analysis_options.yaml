@@ -23,6 +23,9 @@ analyzer:
     - lib/src/cloud/agent_gateway.dart
     # Standalone micro-app with its own pubspec (2026-08-26).
     - apps/**
+    # Archived and vendored sources — not part of the shipped product (2026-11-24).
+    - archive/**
+    - references/**
 
 
 linter:

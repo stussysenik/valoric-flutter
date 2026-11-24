@@ -36,14 +36,12 @@ natural language ──▶ Generator seam ──▶ IR JSON ──▶ parseApp (
 | History | `lib/src/eval/history.dart` | `RtHistory` time-travel: `DevInitial / DevGenerated / DevPressed / DevEdited / DevTeleported` |
 | Emit | `lib/src/emit/emit.dart` | Flutter render target — folds the evaluated `App` into widgets |
 | AI | `lib/src/ai/` | `Generator` seam: `mock_generator` (default, offline) + `cerebras_generator` (live). `system_prompt.dart` = IR-grammar contract |
-| Builder | `lib/src/builder/` | Product surface: prompt rail, live preview, inspector, time-travel toolbar, content-edit scope |
-| IDE | `lib/src/builder/ide/` | Architecture graph canvas, command palette, properties panel, file tree |
-| Design | `lib/src/design/` | Switchable systems: native, minimal, token, IBM Carbon |
-| Wizard | `lib/src/wizard/` | Interview/onboarding flow |
+| Builder | `lib/src/builder/` | Product surface: prompt rail, live preview, template gallery, project export |
+| Templates | `lib/src/builder/templates.dart` | 11 finished apps built through the Dart IR API, correct by construction |
 
 ---
 
-## The IR algebra (the 9 node kinds)
+## The IR algebra (the 10 node kinds)
 
 `NodeKind` is a sealed sum. Every kind says how a node behaves; `Role` says what
 semantic part it plays (`rHead/rSub/rBody/rNote/rNav/rItem/rMedia/rVal/rNone`).
@@ -58,6 +56,8 @@ semantic part it plays (`rHead/rSub/rBody/rNote/rNav/rItem/rMedia/rVal/rNone`).
 | `NImg` | `src`, `alt` | Image |
 | `NGrid` | `cols` (`c2`/`c3`/`c4`/`c6`), `gap`, `kids` | Responsive card grid |
 | `NScreen` | `at` (TStr cell holding shown screen id), `kids` | Router — the only navigation primitive |
+| `NPath` | `cmds` (integer-lattice `PathCmd` list) | Vector path with integer-scaled NURBS control points |
+| `NIf` | `predicate` (VBool cell), `kids` | Conditional rendering — visibility driven by data |
 
 `App = { v: 0, cells: Cell[], edges: EdgeData[], root: Node, clock: String? }`
 
@@ -116,8 +116,8 @@ corpus is embedded as a const, not read at runtime. Don't change that.
 ## Testing
 
 ```bash
-flutter test                 # full suite (241 tests, all green)
-flutter analyze              # must be 0 errors
+flutter test                 # full suite (182 tests, 1 skipped)
+flutter analyze              # must be 0 errors, 0 warnings
 ```
 
 - **Cheap signals first.** Unit + widget tests are the gate; no browser/E2E unless
