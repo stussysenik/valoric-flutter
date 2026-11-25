@@ -620,7 +620,7 @@ git commit -m "feat(web): price real credit packs"
 - Consumes: `templateGallery` (Task 1), `ProjectEmitter(app).emit()` → `Map<String, String>`.
 - Produces: nothing — this is the gate behind the word "verified".
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```dart
 // test/emit/analyzer_clean_test.dart
@@ -659,26 +659,41 @@ void main() {
 }
 ```
 
-- [ ] **Step 2: Run it and watch it fail**
+- [x] **Step 2: Run it and watch it fail**
 
 Run: `flutter test --tags slow test/emit/analyzer_clean_test.dart`
 Expected: FAIL on at least one template — record which and why. The first failure is the finding; do not weaken the assertion to make it pass.
 
-- [ ] **Step 3: Fix the emitter until it passes**
+**Finding (2026-11-25):** `todo` failed `pub get`, exit 255, `Duplicate mapping
+key` at pubspec line 14. A single scratch pass over all 11 emitted projects also
+found literal `$1_$2` model filenames, duplicate `key` fields, and an
+unescaped `$189` text literal in `product-catalog`.
+
+- [x] **Step 3: Fix the emitter until it passes**
 
 Each fix is in `lib/src/emit/project_emitter.dart` and must keep the file under its current 512 lines. If a template's dependencies differ (Riverpod vs BLoC), emit the matching `pubspec.yaml` from `architecture.packages` rather than adding both.
 
-- [ ] **Step 4: Run it and watch it pass**
+**Result:** `project_emitter.dart` is 511 lines. Dead model/pattern tracking was
+removed; fixes were the single `flutter` YAML key, `replaceAllMapped` for the
+snake-case separator, `key` filtered from record fields, and `$` escaping in
+emitted strings. No dual dependency sets were needed.
+
+- [x] **Step 4: Run it and watch it pass**
 
 Run: `flutter test --tags slow test/emit/analyzer_clean_test.dart`
 Expected: PASS — 11 templates, each `pub get` then `analyze` at exit 0
 
-- [ ] **Step 5: Commit**
+**Result (2026-11-25):** `+1: All tests passed!` in 43s.
+
+- [x] **Step 5: Commit**
 
 ```bash
 git add test/emit/analyzer_clean_test.dart dart_test.yaml lib/src/emit/project_emitter.dart
 git commit -m "test(emit): verify generated projects"
 ```
+
+**Result:** `2344cb3`. Five fast unit tests were added to
+`test/emit/project_emitter_test.dart` in the same commit to pin each defect.
 
 ---
 

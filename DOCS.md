@@ -10,19 +10,22 @@ the emitted Flutter project is free, and a buyer gets the same result twice.
 
 **Branch:** `feature/continue` · last verified 2026-11-25
 
-**Gates (last run):** `flutter test` 205 pass / 1 skip · `flutter analyze` 0
-issues · `npm run test:api` 11 pass · rebuilt web assembled into `publish/` and
-driven in Chrome at `http://localhost:8080/app/`
+**Gates (last run):** `flutter test` 210 pass / 1 skip · `flutter analyze` 0
+issues · `npm run test:api` 11 pass · `flutter test --tags slow
+test/emit/analyzer_clean_test.dart` 11 templates `pub get` + `analyze` at exit 0
+in 43s · rebuilt web assembled into `publish/` and driven in Chrome at
+`http://localhost:8080/app/`
 
 **Remaining:**
 
-- Task 8 — `test/emit/analyzer_clean_test.dart`: all 11 templates must emit a project that passes `flutter pub get` and `flutter analyze`. This is the "verified" claim and the product's differentiator.
 - Task 10 — owner-gated: provision Upstash and Stripe, deploy, buy a Starter pack in test mode, replay the webhook, confirm no double mint.
 
 **Known gaps, named:** Upstash and Stripe are exercised only by a fake Redis in
 tests. The `DECR`/`INCR` credit compensation is atomic per command, not per
 transaction; a crash between the two is self-healing on the next call. The
-success page's polling is verified by screenshot, not a unit test.
+success page's polling is verified by screenshot, not a unit test. Emitted
+projects are proven to resolve and analyze, not to run on a device — the gate
+stops at the compiler.
 
 ## Tasks
 
@@ -39,3 +42,4 @@ success page's polling is verified by screenshot, not a unit test.
 - 2026-11-25 — template gallery on the idle surface, 3 tests — `36f5e27`
 - 2026-11-25 — Templates return, centered preview frame, favicon fix — `f1b5e49`
 - 2026-11-25 — launches and driven end to end in Chrome; `tasks/lessons.md` opened and appended
+- 2026-11-25 — Task 8: emitted projects analyze clean, 11/11 templates — `2344cb3`

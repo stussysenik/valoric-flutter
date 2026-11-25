@@ -75,8 +75,9 @@ builds; on web the API base is the page origin.
 
 ## Status — 2026-11-25
 
-Branch `feature/continue`. Gates: `flutter test` → 205 pass, 1 skipped;
-`flutter analyze` → 0 issues; `npm run test:api` → 11 pass.
+Branch `feature/continue`. Gates: `flutter test` → 210 pass, 1 skipped
+(includes the slow emitted-project gate); `flutter analyze` → 0 issues;
+`npm run test:api` → 11 pass.
 
 Shipped: template gallery restored and exposed as the idle surface, deep link
 fixed, license algebra, HTTP client, webhook mint, license and consume
@@ -84,8 +85,13 @@ endpoints, builder credit gate, buy sheet, success page, honest credit pricing,
 Templates return, centered preview frame. The loop was driven in Chrome and
 captured under `docs/mocks/2026-11-24-billable-loop/builder-*.png`.
 
-Not shipped: the analyzer-clean gate for generated projects (plan Task 8), and
-live Stripe + Upstash provisioning with a real purchase (Task 10, owner-gated).
+Every emitted project passes `flutter pub get` and `flutter analyze`. The gate
+is `flutter test --tags slow test/emit/analyzer_clean_test.dart` — 11 templates,
+fresh temp dirs, 43s. Verified gate means the export compiles; it does not mean
+a generated app was run on a device.
+
+Not shipped: live Stripe + Upstash provisioning with a real purchase
+(Task 10, owner-gated).
 
 ## Read next
 

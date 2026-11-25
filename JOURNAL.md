@@ -185,3 +185,34 @@ the first edit, and appended with four new lines: idle state as a product
 decision, every entry needs an exit, CDP pointer dispatch on Flutter web, and the
 favicon miss. The probe screenshots were deleted; only the four proof frames
 stay in the mock folder.
+
+## 2026-11-25 — the export claim is now proven
+
+**Found:** Task 8 was the only gate between "export works" and "export is a
+zip of plausible Dart". RED run: `todo` failed `pub get` with `Duplicate mapping
+key` at pubspec line 14 — the emitter wrote `flutter: sdk: flutter` from the
+flat deps map and again as a nested YAML key.
+
+**Method:** rather than re-running the 30-minute gate after each fix, a throwaway
+test dumped all 11 emitted projects to `/tmp/valoric-emit-dump`, then one shell
+pass ran `pub get` + `analyze` on each. That exposed all three defects at once:
+the duplicate `flutter` key, `String.replaceAll` writing literal `$1_$2` into
+model filenames, and a duplicate `key` field in every record-backed model.
+A fourth defect only showed in `product-catalog`: a `$189` text literal became
+Dart interpolation. The dump test was deleted; the slow gate is the proof.
+
+**Shipped:** `2344cb3 test(emit): verify generated projects` — `dart_test.yaml`
+declares the `slow` tag, `test/emit/analyzer_clean_test.dart` creates 11 fresh
+temp projects and requires exit 0 from both commands, and five fast unit tests
+pin each emitter defect. `project_emitter.dart` stayed under its 512-line cap
+(it is 511): dead pattern/model tracking was removed, not compressed into
+denser lines.
+
+**Verified:** `flutter test --tags slow test/emit/analyzer_clean_test.dart` →
+`+1: All tests passed!` in 43s; `flutter test` → `+210 ~1`; `flutter analyze` →
+0 issues; `npm run test:api` → 11 pass. The gate proves the export compiles;
+it does not prove a generated app runs on a device, and the board says so.
+
+**Deviation:** the plan's sample test asserted only `pub.stderr` in the reason.
+The real failure printed its parse error to stdout, so the test includes
+`stdout` too — a failure that hides its own cause is not a repro.
