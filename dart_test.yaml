@@ -1,0 +1,4 @@
+# Tags used by the suite. `slow` gates the emitted-project verifier, which runs
+# `flutter pub get` + `flutter analyze` on all 11 gallery templates.
+tags:
+  slow:

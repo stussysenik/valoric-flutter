@@ -26,7 +26,6 @@
 // Output is a Map<String, String> (relative path → file contents). The builder
 // zips this and offers it as a download.
 
-import '../ai/composition_rules.dart';
 import '../ir/ir.dart';
 import '../scale/style.dart';
 
@@ -51,9 +50,9 @@ class ProjectEmitter {
     final packages = arch?.packages ?? _defaultPackages();
 
     _emitPubspec(packages);
-    _emitMain(arch);
-    _emitCore(arch);
-    _emitModels(arch);
+    _emitMain();
+    _emitCore();
+    _emitModels();
     _emitFeatures(arch);
 
     return {for (final f in _files) f.path: f.contents};
@@ -62,8 +61,8 @@ class ProjectEmitter {
   // --- pubspec ---------------------------------------------------------------
 
   void _emitPubspec(List<String> packages) {
+    // `flutter` is written explicitly below; listing it here duplicates the YAML key.
     final deps = <String, String>{
-      'flutter': 'sdk: flutter',
       'flutter_riverpod': '^2.5.0',
       'hooks_riverpod': '^2.5.0',
       'flutter_hooks': '^0.20.5',
@@ -84,8 +83,7 @@ class ProjectEmitter {
       deps['json_annotation'] = '^4.8.0';
     }
 
-    final depLines = deps.entries.toList()
-      ..sort((a, b) => a.key.compareTo(b.key));
+    final depLines = deps.entries.toList()..sort((a, b) => a.key.compareTo(b.key));
 
     final buf = StringBuffer();
     buf.writeln('name: generated_app');
@@ -122,16 +120,15 @@ class ProjectEmitter {
 
   // --- main.dart -------------------------------------------------------------
 
-  void _emitMain(Architecture? arch) {
-    final buf = StringBuffer();
-    buf.writeln("import 'package:flutter/material.dart';");
-    buf.writeln("import 'core/app.dart';");
-    buf.writeln();
-    buf.writeln('void main() {');
-    buf.writeln('  runApp(const GeneratedApp());');
-    buf.writeln('}');
+  void _emitMain() {
+    _files.add(ProjectFile('lib/main.dart', '''
+import 'package:flutter/material.dart';
+import 'core/app.dart';
 
-    _files.add(ProjectFile('lib/main.dart', buf.toString()));
+void main() {
+  runApp(const GeneratedApp());
+}
+'''));
   }
 
   /// Generates a self-contained widget tree (no IR types needed).
@@ -244,11 +241,17 @@ class ProjectEmitter {
         PRole() => 'const Color(0xFFFFFFFF)',
       };
 
-  static String _escapeDart(String s) => s.replaceAll("'", "\\'").replaceAll('\n', '\\n');
+  /// A `$` in emitted text is Dart interpolation, not a dollar sign. Prices
+  /// like `$189` are common in commerce templates, so escape it last — after
+  /// quotes and newlines have been handled.
+  static String _escapeDart(String s) => s
+      .replaceAll("'", "\\'")
+      .replaceAll('\n', '\\n')
+      .replaceAll(r'$', r'\$');
 
   // --- core ------------------------------------------------------------------
 
-  void _emitCore(Architecture? arch) {
+  void _emitCore() {
     // core/app.dart — a self-contained widget tree that renders the IR through
     // the full Style algebra. No IR types needed: the tree is generated as
     // pure Flutter widget code.
@@ -285,15 +288,14 @@ class ProjectEmitter {
     buf.writeln('}');
     buf.writeln();
     // Helper functions for the widget tree.
-    buf.writeln('List<Widget> _gapBetween(List<Widget> children, double gap) {');
-    buf.writeln('  if (gap <= 0 || children.length <= 1) return children;');
-    buf.writeln('  final out = <Widget>[];');
-    buf.writeln('  for (var i = 0; i < children.length; i++) {');
-    buf.writeln('    out.add(children[i]);');
-    buf.writeln('    if (i != children.length - 1) out.add(SizedBox(height: gap, width: gap));');
-    buf.writeln('  }');
-    buf.writeln('  return out;');
-    buf.writeln('}');
+    buf.write('''
+List<Widget> _gapBetween(List<Widget> children, double gap) => [
+  for (var i = 0; i < children.length; i++) ...[
+    children[i],
+    if (i + 1 < children.length) SizedBox(height: gap, width: gap),
+  ],
+];
+''');
     buf.writeln();
     buf.writeln('Widget _imgPlaceholder(String alt) => Container(height: 160, decoration: BoxDecoration(color: const Color(0xFFF3F4F6), borderRadius: BorderRadius.circular(8)), alignment: Alignment.center, child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.image_outlined, size: 24, color: const Color(0xFF9CA3AF)), if (alt.isNotEmpty) Text(alt, style: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 12))]));');
 
@@ -329,12 +331,8 @@ class ProjectEmitter {
 
   // --- models ----------------------------------------------------------------
 
-  void _emitModels(Architecture? arch) {
-    final models = <DataModel>{};
-    for (final _ in arch?.patterns ?? []) {
-      // patterns don't carry models directly; we derive from features.
-    }
-    // Derive models from list cells in the IR.
+  void _emitModels() {
+    // Models derive from list cells in the IR, not from architecture patterns.
     for (final c in app.cells) {
       if (c.ty is TList) {
         final modelName = _modelName(c.id);
@@ -351,7 +349,7 @@ class ProjectEmitter {
         buf.writeln('  const $modelName({');
         buf.writeln('    required this.key,');
         for (final f in fields) {
-          final req = _isNullable(f.ty) ? '' : 'required ';
+          const req = 'required ';
           buf.writeln('    ${req}this.${f.name},');
         }
         buf.writeln('  });');
@@ -371,12 +369,11 @@ class ProjectEmitter {
         buf.writeln('  };');
         buf.writeln('}');
         _files.add(ProjectFile('lib/data/models/${_snakeCase(modelName)}.dart', buf.toString()));
-        models.add(DataModel(name: modelName, fields: [], hasKey: true));
       }
     }
 
     // If no models, add a placeholder.
-    if (models.isEmpty) {
+    if (!app.cells.any((c) => c.ty is TList)) {
       final buf = StringBuffer();
       buf.writeln('/// Placeholder data model. Add your models here.');
       buf.writeln('class Entity {');
@@ -480,7 +477,7 @@ class ProjectEmitter {
   String _snakeCase(String s) {
     return s
         .replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_')
-        .replaceAll(RegExp(r'([a-z])([A-Z])'), r'$1_$2')
+        .replaceAllMapped(RegExp(r'([a-z])([A-Z])'), (m) => '${m[1]}_${m[2]}')
         .replaceAll(RegExp(r'_+'), '_')
         .toLowerCase();
   }
@@ -503,10 +500,12 @@ class ProjectEmitter {
         TRec() => 'Map<String, dynamic>',
       };
 
-  bool _isNullable(Ty t) => false;
-
+  /// A model always declares its own `key` identity field. The record's `key`
+  /// field would duplicate it — and duplicate named arguments are a compile
+  /// error in every generated project that has a list cell.
   List<Field> _listFields(Ty t) => switch (t) {
-        TList(of: TRec(fields: final fs)) => fs,
+        TList(of: TRec(fields: final fs)) =>
+          fs.where((f) => f.name != 'key').toList(),
         _ => const [],
       };
 }

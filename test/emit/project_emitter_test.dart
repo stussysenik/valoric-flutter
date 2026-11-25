@@ -142,6 +142,49 @@ void main() {
       expect(main, contains('package:flutter/material.dart'));
     });
 
+    test('pubspec declares flutter once, so pub get can parse it', () {
+      final pubspec = ProjectEmitter(_emptyApp()).emit()['pubspec.yaml']!;
+      expect(
+        pubspec.contains(RegExp(r'^  flutter:\s*$', multiLine: true)),
+        isTrue,
+      );
+      expect(
+        pubspec.contains(RegExp(r'^  flutter: sdk: flutter$', multiLine: true)),
+        isFalse,
+      );
+    });
+
+    test('model filenames are valid Dart identifiers', () {
+      final files = ProjectEmitter(_appWithArch()).emit();
+      final models = files.keys.where((k) => k.startsWith('lib/data/models/'));
+      for (final path in models) {
+        expect(path, isNot(contains(r'$')));
+      }
+    });
+
+    test('a list model declares key once, not twice', () {
+      final files = ProjectEmitter(_appWithArch()).emit();
+      final model = files.entries
+          .firstWhere((e) => e.key.startsWith('lib/data/models/'));
+      final declarations =
+          RegExp(r'final String key;').allMatches(model.value).length;
+      expect(declarations, 1);
+    });
+
+    test('dollar signs in text are escaped, not interpolated', () {
+      final app = App(
+        0,
+        [],
+        [],
+        Node('root', NStack(Dir.dv, SpaceRank.between, [
+          ChildEntry('price', 'FV', NText('Price: \$189')),
+        ])),
+      );
+      final source = ProjectEmitter(app).emit()['lib/core/app.dart']!;
+      expect(source, contains(r'Price: \$189'));
+      expect(source, isNot(contains(r'Price: $189')));
+    });
+
     test('returns a map of path → contents', () {
       final files = ProjectEmitter(_emptyApp()).emit();
       for (final entry in files.entries) {
