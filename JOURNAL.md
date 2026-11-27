@@ -216,3 +216,8 @@ it does not prove a generated app runs on a device, and the board says so.
 **Deviation:** the plan's sample test asserted only `pub.stderr` in the reason.
 The real failure printed its parse error to stdout, so the test includes
 `stdout` too — a failure that hides its own cause is not a repro.
+
+## 2026-11-27 — portfolio README
+
+- Replaced README with a portfolio showcase; retained every run and live-generation command
+- Evidence: tracked capture docs/mocks/2026-11-24-billable-loop/builder-final-gallery.png
